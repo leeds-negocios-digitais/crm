@@ -69,6 +69,9 @@ const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP
 
 const nextConfig: NextConfig = {
   turbopack: {
+    // Pin the workspace root: a stray lockfile in a parent directory
+    // otherwise makes Next guess the wrong root.
+    root: import.meta.dirname,
     resolveAlias: {
       "@app-messages": `./messages/${APP_LOCALE}.json`,
     },
