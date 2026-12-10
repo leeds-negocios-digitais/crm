@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>wacrm — Mapa de funcionalidades</title>
+<meta name="claude:search" content="Mapa de funcionalidades de um CRM de WhatsApp open-source, em uma página. Mostra a jornada do cliente em sete etapas, seis colunas de módulos com cartões por funcionalidade, rotas, papéis de acesso e o ciclo de status das mensagens. Parece um quadro de planejamento de produto ou um mapa de histórias.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quadro de planejamento de produto, claro e objetivo
+   IDEA: mapa de histórias impresso na parede da equipe
+   PICTURE: faixa da jornada em setas + colunas coloridas de módulos
+   COLOUR and TYPE: branco, tinta #0f172a, uma cor por módulo; Inter + JetBrains Mono
+   LAYOUT: cabeçalho com legenda, jornada, 6 colunas, ciclo de status, princípios */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1120);--ink:light-dark(#0f172a,#e2e8f0);--mut:light-dark(#475569,#94a3b8);--card:light-dark(#fff,#111a2e);--line:light-dark(#e2e8f0,#22304a);--mono:'JetBrains Mono',ui-monospace,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1680px;margin:0 auto;padding:clamp(20px,3vw,44px) max(3vw,14px)}
+header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px 40px;align-items:flex-start}
+h1{font-size:clamp(26px,3vw,36px);line-height:1.08;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--mut);margin:0;font-size:15px}.sub code,.r{font-family:var(--mono);font-size:12.5px}
+.legend{display:grid;gap:10px;font-size:13px;color:var(--mut)}
+.legend div{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.legend b{font-weight:600;font-size:12px;margin-right:4px;color:var(--mut)}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.owner{background:light-dark(#1e3a8a,#3b5bdb);color:#fff}.admin{background:light-dark(#dbeafe,#1e3a5f);color:light-dark(#1d4ed8,#bfdbfe)}
+.agent{background:light-dark(#dcfce7,#14422a);color:light-dark(#15803d,#bbf7d0)}.viewer{background:light-dark(#e2e8f0,#273449);color:light-dark(#334155,#cbd5e1)}
+.api{background:light-dark(#fef3c7,#4a3510);color:light-dark(#b45309,#fde68a)}.pub{background:light-dark(#f1f5f9,#1e293b);color:var(--mut)}
+.tag{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;border:1.5px solid var(--ink)}
+.tag.core{background:var(--ink);color:var(--bg)}.tag.cfg{border-style:dashed;color:var(--mut);border-color:var(--mut)}
+h2{font-size:13px;letter-spacing:.02em;color:var(--mut);margin:34px 0 12px;font-weight:700}
+.journey{display:flex;overflow-x:auto;gap:0;padding-bottom:4px}
+.step{flex:1 0 170px;color:#fff;padding:12px 30px 12px 22px;clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%,16px 50%);margin-left:-10px}
+.step:first-child{clip-path:polygon(0 0,calc(100% - 16px) 0,100% 50%,calc(100% - 16px) 100%,0 100%);margin-left:0}
+.step b{display:block;font-size:14px}.step span{font-size:12.5px;opacity:.9}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px;margin-top:22px}
+.col{border-radius:14px;padding:14px;background:var(--tint)}
+.col>h3{margin:0;font-size:15px;color:var(--c);letter-spacing:.02em}.col>p{margin:2px 0 12px;color:var(--mut);font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 13px;margin-bottom:10px;box-shadow:0 1px 2px light-dark(#0f172a0d,#0006)}
+.card.ext{border-style:dashed}
+.card h4{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0 0 6px;font-size:15px}
+.paths{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}.paths code{font-family:var(--mono);font-size:11.5px;background:light-dark(#f1f5f9,#1e293b);padding:1px 6px;border-radius:4px}
+.card ul{margin:0 0 8px;padding-left:16px}.card li{margin:2px 0}
+.foot{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.status{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.st{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}
+.st code{font-family:var(--mono);font-size:12px;font-weight:600;padding:1px 7px;border-radius:4px}
+.st b{display:block;margin:6px 0 2px}.st span{color:var(--mut);font-size:13px}
+.princ{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;margin-top:14px}
+.princ div{border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--card)}.princ b{display:block;margin-bottom:3px}.princ span{color:var(--mut);font-size:13px}
+.src{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;color:var(--mut);font-size:12px;margin-top:22px}
+@media(max-width:1280px){.cols{grid-template-columns:repeat(3,minmax(0,1fr))}.princ{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.cols,.princ,.status{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div>
+    <h1>wacrm — Mapa de funcionalidades</h1>
+    <p class="sub">CRM de WhatsApp open-source · Next.js 16 + Supabase · <code>src/app</code> e <code>/api</code> · levantamento de 10/12/2026</p>
+  </div>
+  <div class="legend">
+    <div><b>PAPÉIS</b><span class="chip pub">Visitante</span><span class="chip owner">owner</span><span class="chip admin">admin</span><span class="chip agent">agent</span><span class="chip viewer">viewer</span><span class="chip api">API / MCP</span></div>
+    <div><b>TIPO</b><span class="tag core">Núcleo</span> no app hoje <span class="tag">Config</span> exige setup <span class="tag cfg">Externo</span> acontece na Meta</div>
+  </div>
+</header>
+
+<h2>JORNADA DO USO</h2>
+<div class="journey" id="journey"></div>
+<div class="cols" id="cols"></div>
+<h2>CICLO DE STATUS DE UMA MENSAGEM <span class="r">messages · broadcast_recipients</span></h2>
+<div class="status" id="status"></div>
+<div class="princ" id="princ"></div>
+<div class="src"><span>Fonte: rotas em src/app, src/app/api, src/lib/auth/roles.ts e docs/*.md</span><span>Editável: docs/mapa-funcionalidades.html</span></div>
+</div>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const journey=[
+ ['1. Cria a conta','/signup → /dashboard','#475569'],['2. Conecta o WhatsApp','Meta Cloud API','#1e293b'],
+ ['3. Importa contatos','CSV, tags, campos','#c2410c'],['4. Atende','/inbox em equipe','#be123c'],
+ ['5. Vende','/pipelines Kanban','#15803d'],['6. Escala','disparos, automações, IA','#6d28d9'],['7. Integra','API v1, webhooks, MCP','#1e3a8a']];
+document.getElementById('journey').innerHTML=journey.map(([t,s,c])=>`<div class="step" style="background:${c}"><b>${esc(t)}</b><span>${esc(s)}</span></div>`).join('');
+
+const R={pub:'Visitante',owner:'owner',admin:'admin',agent:'agent',viewer:'viewer',api:'API / MCP'};
+const col=(n,t,s,c,tint,cards)=>({n,t,s,c,tint,cards});
+const cols=[
+ col(1,'ACESSO E CONTA','Login e equipe','#334155','light-dark(#f1f5f9,#141c2c)',[
+  ['Login e cadastro','core',['/login','/signup'],['E-mail e senha via Supabase Auth','Confirmação por e-mail em /auth/callback','Logado em /login vai direto ao /dashboard'],['pub']],
+  ['Recuperar senha','core',['/forgot-password','/reset-password'],['Link de redefinição por e-mail','Volta ao domínio configurado no Supabase'],['pub']],
+  ['Convites de equipe','core',['/join/[token]'],['Convite por link, sem e-mail obrigatório','Usuário logado aceita em um clique','Token guardado só como hash'],['owner','admin']],
+  ['Membros e papéis','core',['/settings'],['owner, admin, agent e viewer','Altera papel, remove membro, sair da conta','Transferir propriedade (só owner)'],['owner','admin']],
+  ['Perfil e segurança','core',['/settings'],['Nome, e-mail, senha e avatar','Sessões ativas e logout global','Tema claro/escuro'],['owner','admin','agent','viewer']],
+ ]),
+ col(2,'ATENDIMENTO','Caixa de entrada compartilhada','#be123c','light-dark(#fff1f2,#2a1018)',[
+  ['Inbox','core',['/inbox'],['Conversas do número em tempo real','Atribuição por conversa, status e notas','Presença de quem está online'],['agent','admin','owner']],
+  ['Mensagens','core',['/api/whatsapp/send'],['Texto, mídia, áudio e respostas interativas','Reações e respostas citadas','Janela de 24h e templates fora dela'],['agent','admin','owner']],
+  ['Respostas rápidas','core',['/api/quick-replies'],['Atalhos de texto reutilizáveis','Gerenciadas em Configurações'],['agent','admin']],
+  ['Notificações','core',['/notifications'],['Conversa atribuída a você','Notificação do navegador opcional'],['agent','admin','owner','viewer']],
+  ['Mídia recebida','core',['/api/media/…'],['Cópia da mídia no Storage privado','Links assinados, nunca públicos'],['agent','admin']],
+ ]),
+ col(3,'CONTATOS E VENDAS','CRM do dia a dia','#c2410c','light-dark(#fff7ed,#2a1a0c)',[
+  ['Contatos','core',['/contacts'],['Lista com busca e filtro por tag e país','Importação CSV com deduplicação por telefone','Origem do contato (referral)'],['agent','admin','owner']],
+  ['Tags e campos','core',['/settings'],['Tags coloridas por contato','Campos personalizados por conta'],['admin','owner']],
+  ['Funis de vendas','core',['/pipelines'],['Kanban com arrastar e soltar','Vários funis e etapas editáveis','Negócio vinculado à conversa e ao contato'],['agent','admin','owner']],
+  ['Painel','core',['/dashboard'],['Tempo de resposta e volume diário','Valor do funil na moeda da conta','Feed de atividades de todos os módulos'],['agent','admin','owner','viewer']],
+ ]),
+ col(4,'MARKETING E AUTOMAÇÃO','Escala sem mão na massa','#6d28d9','light-dark(#f5f3ff,#1c1430)',[
+  ['Disparos em massa','core',['/broadcasts','/broadcasts/new'],['Templates aprovados pela Meta','Público por tag, filtro ou CSV com variáveis','Entrega e leitura por destinatário; retomar envio'],['admin','owner']],
+  ['Templates','cfg',['/api/whatsapp/templates/*'],['Cria e envia para aprovação da Meta','Sincroniza status aprovado/rejeitado'],['admin','owner']],
+  ['Automações','core',['/automations','/automations/[id]/logs'],['8 gatilhos: mensagem, 1ª mensagem, palavra-chave, contato novo, atribuição, tag, horário, resposta interativa','Condições, esperas, esperar resposta, tags, webhooks','Editor visual e logs de execução'],['admin','owner']],
+  ['Fluxos de conversa','core',['/flows','/flows/[id]/runs'],['Árvore de mensagens com botões e listas','Modelos prontos, ativação e timeout','Histórico de cada execução'],['admin','owner']],
+ ]),
+ col(5,'INTELIGÊNCIA ARTIFICIAL','Sua própria chave','#0f766e','light-dark(#f0fdfa,#0c2422)',[
+  ['Assistente de resposta','core',['/api/ai/draft'],['Rascunho de resposta em um clique no inbox','OpenAI, Anthropic ou compatível com OpenAI'],['agent','admin']],
+  ['Resposta automática','core',['/api/ai/autoreply/*'],['Bot com limite por conversa','Passa para um humano de forma limpa'],['admin','owner']],
+  ['Base de conhecimento','core',['/api/ai/knowledge'],['FAQs, políticas e documentos','Busca full-text ou semântica (pgvector)','Reindexação sob demanda'],['admin','owner']],
+  ['Agentes','core',['/agents'],['Playground para testar prompts','Configuração e uso de tokens por período','Chave guardada criptografada'],['admin','owner']],
+ ]),
+ col(6,'INTEGRAÇÕES E CONFIG','Conectar e controlar','#1e3a8a','light-dark(#eff6ff,#0f1a33)',[
+  ['Conexão WhatsApp','cfg',['/settings','/api/whatsapp/webhook'],['Phone number ID, WABA e token','Verifica registro e saúde do número','Webhook com assinatura HMAC; várias WABAs'],['owner','admin']],
+  ['Meta Business','ext',[],['App da Meta, número e aprovação de templates','Cobrança das conversas é da Meta'],['owner']],
+  ['API pública v1','core',['/api/v1/*'],['Contatos, conversas, mensagens, disparos','Chaves com escopo e revogáveis','Webhooks de saída para seus sistemas'],['api','admin']],
+  ['Servidor MCP','core',['mcp-server/'],['Claude, Cursor e outros assistentes','Só leitura por padrão; escrita opcional'],['api']],
+  ['Idioma e aparência','core',['NEXT_PUBLIC_APP_LOCALE'],['EN, PT-BR, KO e ES','Tema e moeda padrão da conta'],['admin','owner']],
+ ]),
+];
+const tagLabel={core:['Núcleo','tag core'],cfg:['Config','tag'],ext:['Externo','tag cfg']};
+document.getElementById('cols').innerHTML=cols.map(c=>`<section class="col" style="--c:${c.c};--tint:${c.tint}"><h3>${c.n} · ${esc(c.t)}</h3><p>${esc(c.s)}</p>${
+ c.cards.map(([t,k,paths,items,roles])=>`<div class="card${k==='ext'?' ext':''}"><h4>${esc(t)}<span class="${tagLabel[k][1]}">${tagLabel[k][0]}</span></h4>${
+  paths.length?`<div class="paths">${paths.map(p=>`<code>${esc(p)}</code>`).join('')}</div>`:''}<ul>${items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul><div class="foot">${roles.map(r=>`<span class="chip ${r}">${R[r]}</span>`).join('')}</div></div>`).join('')}</section>`).join('');
+
+const status=[
+ ['pending','#fef3c7','#92400e','Na fila','Gravada no CRM, aguardando a Meta aceitar o envio.'],
+ ['sent','#e0f2fe','#075985','Enviada','A Meta aceitou e devolveu o wamid da mensagem.'],
+ ['delivered','#dcfce7','#166534','Entregue','Chegou ao celular do contato (webhook de status).'],
+ ['read','#ede9fe','#5b21b6','Lida','O contato abriu. Conta para a taxa de leitura do disparo.'],
+ ['failed','#fee2e2','#991b1b','Falhou','Motivo da Meta salvo na mensagem; disparo pode ser retomado.']];
+document.getElementById('status').innerHTML=status.map(([k,bg,fg,t,d])=>`<div class="st"><code style="background:${bg};color:${fg}">${k}</code><b>${t}</b><span>${d}</span></div>`).join('');
+
+const princ=[
+ ['Dados isolados por conta','RLS em todas as 37 tabelas; cada equipe só vê o que é seu'],
+ ['Segredos criptografados','Tokens da Meta e chaves de IA em AES-256-GCM'],
+ ['Webhooks verificados','Assinatura HMAC da Meta conferida em cada chamada'],
+ ['4 idiomas','Inglês, português, coreano e espanhol'],
+ ['Hospede onde quiser','Hostinger, Vercel, Docker ou VPS própria'],
+ ['Testado','1885 testes automatizados e CI a cada PR']];
+document.getElementById('princ').innerHTML=princ.map(([t,d])=>`<div><b>${t}</b><span>${d}</span></div>`).join('');
+}
+</script>
+</body>
+</html>

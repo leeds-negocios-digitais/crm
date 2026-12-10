@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-10T23:20:05.162Z",
+        "reason": "Claude decided: the feature map copies the user's reference image, which is set in Inter-style sans"
+      }
+    ]
+  }
+}
