@@ -107,8 +107,7 @@ export async function resolveTemplateRow(
   // surface this helper depends on is select + eq — the same shape the
   // callers' existing fakes implement.
   const rows = ((Array.isArray(data) ? data : []) as { language?: string }[])
-    .slice()
-    .sort((a, b) => (a.language ?? '').localeCompare(b.language ?? ''));
+    .toSorted((a, b) => (a.language ?? '').localeCompare(b.language ?? ''));
   const fallbackLanguage = requestedLanguage || 'en_US';
 
   if (rows.length === 0) {

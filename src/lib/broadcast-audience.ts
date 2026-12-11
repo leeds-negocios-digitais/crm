@@ -37,7 +37,7 @@ async function withContext<T>(label: string, run: () => Promise<T>): Promise<T> 
     return await run();
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    throw new Error(`Failed to fetch ${label}: ${message}`);
+    throw new Error(`Failed to fetch ${label}: ${message}`, { cause: err });
   }
 }
 

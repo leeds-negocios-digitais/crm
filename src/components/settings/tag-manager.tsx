@@ -203,7 +203,7 @@ export function TagManager() {
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleCreate();
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) handleCreate();
                 }}
                 disabled={saving}
                 maxLength={40}

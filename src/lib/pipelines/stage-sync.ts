@@ -7,7 +7,7 @@ export interface StageLike {
 }
 
 export function sortByPosition<T extends StageLike>(stages: readonly T[]): T[] {
-  return [...stages].sort((a, b) => a.position - b.position);
+  return stages.toSorted((a, b) => a.position - b.position);
 }
 
 export function reconcileStages<T extends StageLike>(

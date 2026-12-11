@@ -440,7 +440,7 @@ export default function PipelinesPage() {
               placeholder={t("pipelineNamePlaceholder")}
               className="mt-2 bg-muted border-border text-foreground"
               onKeyDown={(e) => {
-                if (e.key === "Enter") handleCreatePipeline();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleCreatePipeline();
               }}
             />
             <p className="mt-2 text-xs text-muted-foreground">

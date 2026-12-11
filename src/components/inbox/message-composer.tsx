@@ -253,7 +253,7 @@ export function MessageComposer({
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
-      if (e.key === "Enter" && !e.shiftKey && enterSends) {
+      if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.shiftKey && enterSends) {
         e.preventDefault();
         handleSend();
       }
@@ -903,7 +903,7 @@ function MediaDraftPreview({
             maxLength={MEDIA_CAPTION_MAX}
             onChange={(e) => onCaptionChange(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && !e.shiftKey) {
                 e.preventDefault();
                 onSend();
               }
