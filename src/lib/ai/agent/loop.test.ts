@@ -79,6 +79,18 @@ describe('runAgent', () => {
     expect(res.text).toBe('')
   })
 
+  it('passes the remaining budget to each model call as its timeout', async () => {
+    let t = 0
+    const step = vi.fn().mockImplementation(async () => {
+      t += 5_000
+      return t < 10_000
+        ? { text: '', toolCalls: [{ id: 't', name: 'add_tag', input: { tag: 'a' } }], usage: null }
+        : { text: 'ok', toolCalls: [], usage: null }
+    })
+    await runAgent({ systemPrompt: 's', messages: [], tools: [addTag], ctx, step, deadlineMs: 20_000, now: () => t })
+    expect(step.mock.calls.map((c) => c[0].timeoutMs)).toEqual([20_000, 15_000])
+  })
+
   it('stops at the deadline before calling the model again', async () => {
     let t = 0
     const step = vi.fn().mockImplementation(async () => {

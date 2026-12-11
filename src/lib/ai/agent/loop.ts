@@ -18,6 +18,8 @@ export interface StepRequest {
   systemPrompt: string
   messages: AgentMessage[]
   tools: ToolSpec[]
+  /** Time left in the agent budget; caps this one provider call. */
+  timeoutMs?: number
 }
 
 export interface RunAgentArgs {
@@ -67,7 +69,8 @@ export async function runAgent(args: RunAgentArgs): Promise<AgentResult> {
   const executions: ToolExecution[] = []
 
   for (let steps = 1; steps <= maxSteps; steps++) {
-    const result = await step({ systemPrompt, messages, tools: specs })
+    const timeoutMs = Math.max(1, deadlineMs - (now() - started))
+    const result = await step({ systemPrompt, messages, tools: specs, timeoutMs })
     usage = addUsage(usage, result.usage)
 
     if (result.toolCalls.length === 0) {

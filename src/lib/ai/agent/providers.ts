@@ -151,9 +151,8 @@ function parseArgs(raw: string | undefined): unknown {
 
 /** Build the `step` function `runAgent` calls, for the account's provider. */
 export function makeStep(config: AiConfig): (req: StepRequest) => Promise<StepResult> {
-  const timeoutMs = aiRequestTimeoutMs()
-
-  return async ({ systemPrompt, messages, tools }) => {
+  return async ({ systemPrompt, messages, tools, timeoutMs: budget }) => {
+    const timeoutMs = Math.min(aiRequestTimeoutMs(), budget ?? Infinity)
     switch (config.provider) {
       case 'anthropic': {
         const res = await send(ANTHROPIC_URL, 'Anthropic', timeoutMs, {

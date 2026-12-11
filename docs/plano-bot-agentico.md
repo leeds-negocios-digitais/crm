@@ -19,23 +19,31 @@ Os pontos que mais mudam são `types.ts`, por causa do formato da mensagem, e `c
 
 ---
 
-## Fase 0: base (pré-requisito de tudo)
+## Fase 0: base (pré-requisito de tudo) ✅ entregue
 
-1. **Mensagem com partes:** `ChatMessage.content` passa a ser `string | Part[]`, onde `Part` é `text | image | document | tool_call | tool_result`. Cada provedor converte isso para o formato da sua API.
-2. **Laço do agente** em `generate.ts`:
+O que foi feito, no módulo novo `src/lib/ai/agent/`:
+
+1. **Tipo de mensagem próprio do agente:** `AgentMessage` (usuário, assistente com chamadas de ferramenta, resultado de ferramenta). Esse tipo fica **separado** do `ChatMessage`, e por isso a resposta automática atual não mudou. As partes de imagem e documento ficam para a Fase 2.
+2. **Laço do agente** (`runAgent`):
    - chama o modelo;
-   - se ele pedir uma ferramenta, executa e devolve o resultado;
+   - se ele pedir uma ferramenta, valida a entrada com Zod, executa e devolve o resultado;
    - repete até ele responder.
-   - Limites: **no máximo 5 passos** e **20 s no total** por mensagem. Se estourar um limite, o bot passa a conversa para um humano.
-3. **Auditoria:** uma tabela nova, `ai_actions`, com:
-   - conta, conversa, ferramenta, entrada e resultado;
-   - duração e custo;
-   - RLS por conta.
+   - Limites: **no máximo 5 passos** e **20 s no total**. Cada chamada ao provedor recebe como tempo máximo o que sobra desse orçamento.
+   - Ferramenta desconhecida, entrada inválida ou falha na execução voltam ao modelo como erro, sem derrubar a resposta.
+3. **Chamada de ferramentas nos 3 provedores** (`makeStep`): Anthropic, OpenAI e compatível com a OpenAI. Este último reaproveita a proteção SSRF por meio de `postOpenAiCompatible`.
+4. **Auditoria:**
+   - tabela `ai_actions`, com conta, conversa, ferramenta, entrada, resultado, erro e duração. Tem RLS, e a leitura é só para administradores;
+   - função `recordAiActions`, que nunca lança erro;
+   - `redeem_invitation` passou a checar `ai_actions` antes de apagar uma conta.
 
-   Cada ação executada pela IA aparece também como nota interna na conversa.
-4. **Configuração por conta:** escolher quais ferramentas a IA pode usar, ativar ou desativar a resposta em áudio e definir o tamanho máximo de arquivo. Esses controles ficam na tela de configurações da IA, que já existe.
+**Ficou para a Fase 1:** a configuração por conta (quais ferramentas a IA pode usar), a nota interna de cada ação na conversa e a ligação com a resposta automática. Sem ferramentas, ainda não há o que ligar.
 
 ## Fase 1: ferramentas (agêntico)
+
+**Herdado da Fase 0:**
+- **Ligação com a resposta automática:** `runAgent` passa a ser chamado de `auto-reply.ts`. Se um limite estourar, a conversa vai para um humano.
+- **Configuração por conta:** quais ferramentas a IA pode usar, na tela de configurações da IA.
+- **Nota interna:** cada ação executada aparece como nota na conversa.
 
 Cada ferramenta é declarada com um schema Zod, que gera o JSON Schema enviado ao modelo. Ela roda **com as permissões da conta** e reaproveita o executor que as automações já usam, sem duplicar lógica.
 
@@ -102,7 +110,7 @@ Essa tabela é o que garante que um cliente só remarca ou cancela os compromiss
 
 ## Fase 2: entender arquivos e imagens
 
-1. **`context.ts`:** deixa de filtrar só texto e passa a carregar as mídias recentes do `chat-media`.
+1. **`context.ts`:** deixa de filtrar só texto e passa a carregar as mídias recentes do `chat-media`. O `AgentMessage` ganha partes de imagem e documento, e cada provedor converte essas partes para o formato da sua API. A configuração por conta também ganha o tamanho máximo de arquivo e a opção de responder em áudio.
 2. **Conversão por tipo:**
 
 | Recebido | Como a IA lê |
