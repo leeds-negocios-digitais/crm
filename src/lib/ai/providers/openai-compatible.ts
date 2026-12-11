@@ -1,22 +1,29 @@
-import { AiError, type ProviderResult } from '../types'
-import { MAX_OUTPUT_TOKENS } from '../defaults'
+import { AiError, type ProviderResult } from '../types';
+import { MAX_OUTPUT_TOKENS } from '../defaults';
 import {
   mergeConsecutive,
   normalizeUsage,
   providerHttpError,
   toNetworkError,
   type ProviderArgs,
-} from './shared'
-import { isDeliverableUrl } from '@/lib/webhooks/ssrf'
-import { isBlockedDestinationError, pinnedFetch } from '@/lib/webhooks/pinned-fetch'
-import { getT } from '@/lib/i18n/translate'
+} from './shared';
+import { isDeliverableUrl } from '@/lib/webhooks/ssrf';
+import {
+  isBlockedDestinationError,
+  pinnedFetch,
+} from '@/lib/webhooks/pinned-fetch';
+import { getT } from '@/lib/i18n/translate';
 
-const t = getT('LibErrors')
+const t = getT('LibErrors');
 
-const PRIVATE_HOST_ALLOWLIST_ENV = 'AI_PROVIDER_ALLOWED_PRIVATE_HOSTS'
+const PRIVATE_HOST_ALLOWLIST_ENV = 'AI_PROVIDER_ALLOWED_PRIVATE_HOSTS';
 
 function normalizeHost(host: string): string {
-  return host.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '')
+  return host
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '');
 }
 
 function allowedPrivateHosts(): Set<string> {
@@ -24,77 +31,88 @@ function allowedPrivateHosts(): Set<string> {
     (process.env[PRIVATE_HOST_ALLOWLIST_ENV] ?? '')
       .split(',')
       .map(normalizeHost)
-      .filter(Boolean),
-  )
+      .filter(Boolean)
+  );
 }
 
 function blockedUrlError(): AiError {
-  return new AiError(t('ai.compatBlockedUrl', { envVar: PRIVATE_HOST_ALLOWLIST_ENV }), {
-    code: 'blocked_url',
-    status: 400,
-  })
+  return new AiError(
+    t('ai.compatBlockedUrl', { envVar: PRIVATE_HOST_ALLOWLIST_ENV }),
+    {
+      code: 'blocked_url',
+      status: 400,
+    }
+  );
 }
 
 export function normalizeOpenAiCompatibleBaseUrl(baseUrl: string): string {
-  const value = baseUrl.trim().replace(/\/+$/, '')
+  const value = baseUrl.trim().replace(/\/+$/, '');
   if (!value) {
     throw new AiError(t('ai.compatBaseUrlRequired'), {
       code: 'invalid_base_url',
       status: 400,
-    })
+    });
   }
 
-  let parsed: URL
+  let parsed: URL;
   try {
-    parsed = new URL(value)
+    parsed = new URL(value);
   } catch {
     throw new AiError(t('ai.compatBaseUrlInvalid'), {
       code: 'invalid_base_url',
       status: 400,
-    })
+    });
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new AiError(t('ai.compatBaseUrlProtocol'), {
       code: 'invalid_base_url',
       status: 400,
-    })
+    });
   }
 
-  if (parsed.protocol === 'http:' && !allowedPrivateHosts().has(normalizeHost(parsed.hostname))) {
-    throw new AiError(t('ai.compatBaseUrlHttpsRequired', { envVar: PRIVATE_HOST_ALLOWLIST_ENV }), {
-      code: 'invalid_base_url',
-      status: 400,
-    })
+  if (
+    parsed.protocol === 'http:' &&
+    !allowedPrivateHosts().has(normalizeHost(parsed.hostname))
+  ) {
+    throw new AiError(
+      t('ai.compatBaseUrlHttpsRequired', {
+        envVar: PRIVATE_HOST_ALLOWLIST_ENV,
+      }),
+      {
+        code: 'invalid_base_url',
+        status: 400,
+      }
+    );
   }
 
   if (parsed.username || parsed.password) {
     throw new AiError(t('ai.compatBaseUrlCredentials'), {
       code: 'invalid_base_url',
       status: 400,
-    })
+    });
   }
 
   if (parsed.search || parsed.hash) {
     throw new AiError(t('ai.compatBaseUrlQuery'), {
       code: 'invalid_base_url',
       status: 400,
-    })
+    });
   }
 
-  const normalized = parsed.toString().replace(/\/+$/, '')
+  const normalized = parsed.toString().replace(/\/+$/, '');
   return normalized.endsWith('/chat/completions')
     ? normalized
-    : `${normalized}/chat/completions`
+    : `${normalized}/chat/completions`;
 }
 
 interface OpenAiCompatibleResponse {
-  choices?: { message?: { content?: string } }[]
+  choices?: { message?: { content?: string } }[];
   usage?: {
-    prompt_tokens?: number
-    completion_tokens?: number
-    total_tokens?: number
-  }
+    prompt_tokens?: number;
+    completion_tokens?: number;
+    total_tokens?: number;
+  };
 }
 
 /**
@@ -103,65 +121,77 @@ interface OpenAiCompatibleResponse {
  * text reply path and the agent's tool-calling path.
  */
 export async function postOpenAiCompatible(args: {
-  baseUrl: string | null | undefined
-  apiKey: string
-  body: Record<string, unknown>
-  timeoutMs: number
+  baseUrl: string | null | undefined;
+  apiKey: string;
+  body: Record<string, unknown>;
+  timeoutMs: number;
 }): Promise<Response> {
-  const { apiKey, body, timeoutMs } = args
-  const endpoint = normalizeOpenAiCompatibleBaseUrl(args.baseUrl ?? '')
+  const { apiKey, body, timeoutMs } = args;
+  const endpoint = normalizeOpenAiCompatibleBaseUrl(args.baseUrl ?? '');
 
-  let deliverable = false
+  let deliverable = false;
   try {
     deliverable = await isDeliverableUrl(endpoint, {
       allowPrivateHosts: allowedPrivateHosts(),
-    })
+    });
   } catch {
-    deliverable = false
+    deliverable = false;
   }
 
-  if (!deliverable) throw blockedUrlError()
+  if (!deliverable) throw blockedUrlError();
 
   try {
-    return await pinnedFetch(endpoint, {
-      method: 'POST',
-      redirect: 'manual',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
+    return await pinnedFetch(
+      endpoint,
+      {
+        method: 'POST',
+        redirect: 'manual',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
       },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(timeoutMs),
-    }, { allowPrivateHosts: allowedPrivateHosts() })
+      { allowPrivateHosts: allowedPrivateHosts() }
+    );
   } catch (err) {
-    if (isBlockedDestinationError(err)) throw blockedUrlError()
-    throw toNetworkError(err)
+    if (isBlockedDestinationError(err)) throw blockedUrlError();
+    throw toNetworkError(err);
   }
 }
 
 export async function generateOpenAiCompatible(
-  args: ProviderArgs,
+  args: ProviderArgs
 ): Promise<ProviderResult> {
-  const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
+  const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args;
   const res = await postOpenAiCompatible({
     baseUrl,
     apiKey,
     timeoutMs,
     body: {
       model,
-      messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages)],
+      messages: [
+        { role: 'system', content: systemPrompt },
+        ...mergeConsecutive(messages),
+      ],
       max_tokens: MAX_OUTPUT_TOKENS,
     },
-  })
+  });
 
-  if (!res.ok) throw await providerHttpError('OpenAI-compatible provider', res)
+  if (!res.ok) throw await providerHttpError('OpenAI-compatible provider', res);
 
-  const data = (await res.json().catch(() => null)) as OpenAiCompatibleResponse | null
-  const text = data?.choices?.[0]?.message?.content
+  const data = (await res
+    .json()
+    .catch(() => null)) as OpenAiCompatibleResponse | null;
+  const text = data?.choices?.[0]?.message?.content;
   if (!text || typeof text !== 'string' || !text.trim()) {
-    throw new AiError(t('ai.emptyResponse', { provider: 'OpenAI-compatible provider' }), {
-      code: 'empty_response',
-    })
+    throw new AiError(
+      t('ai.emptyResponse', { provider: 'OpenAI-compatible provider' }),
+      {
+        code: 'empty_response',
+      }
+    );
   }
 
   return {
@@ -171,5 +201,5 @@ export async function generateOpenAiCompatible(
       completion: data?.usage?.completion_tokens,
       total: data?.usage?.total_tokens,
     }),
-  }
+  };
 }
