@@ -97,11 +97,19 @@ interface OpenAiCompatibleResponse {
   }
 }
 
-export async function generateOpenAiCompatible(
-  args: ProviderArgs,
-): Promise<ProviderResult> {
-  const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
-  const endpoint = normalizeOpenAiCompatibleBaseUrl(baseUrl ?? '')
+/**
+ * POST a JSON body to an OpenAI-compatible `/chat/completions`, with the
+ * SSRF guard (deliverability check + DNS-pinned fetch). Shared by the
+ * text reply path and the agent's tool-calling path.
+ */
+export async function postOpenAiCompatible(args: {
+  baseUrl: string | null | undefined
+  apiKey: string
+  body: Record<string, unknown>
+  timeoutMs: number
+}): Promise<Response> {
+  const { apiKey, body, timeoutMs } = args
+  const endpoint = normalizeOpenAiCompatibleBaseUrl(args.baseUrl ?? '')
 
   let deliverable = false
   try {
@@ -114,26 +122,37 @@ export async function generateOpenAiCompatible(
 
   if (!deliverable) throw blockedUrlError()
 
-  let res: Response
   try {
-    res = await pinnedFetch(endpoint, {
+    return await pinnedFetch(endpoint, {
       method: 'POST',
       redirect: 'manual',
       headers: {
         Authorization: `Bearer ${apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages)],
-        max_tokens: MAX_OUTPUT_TOKENS,
-      }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     }, { allowPrivateHosts: allowedPrivateHosts() })
   } catch (err) {
     if (isBlockedDestinationError(err)) throw blockedUrlError()
     throw toNetworkError(err)
   }
+}
+
+export async function generateOpenAiCompatible(
+  args: ProviderArgs,
+): Promise<ProviderResult> {
+  const { apiKey, model, systemPrompt, messages, timeoutMs, baseUrl } = args
+  const res = await postOpenAiCompatible({
+    baseUrl,
+    apiKey,
+    timeoutMs,
+    body: {
+      model,
+      messages: [{ role: 'system', content: systemPrompt }, ...mergeConsecutive(messages)],
+      max_tokens: MAX_OUTPUT_TOKENS,
+    },
+  })
 
   if (!res.ok) throw await providerHttpError('OpenAI-compatible provider', res)
 
