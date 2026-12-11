@@ -300,7 +300,7 @@ export default function FlowsPage() {
               placeholder={t("placeholderName")}
               className="bg-muted"
               onKeyDown={(e) => {
-                if (e.key === "Enter") handleCreate();
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) handleCreate();
               }}
             />
           </div>

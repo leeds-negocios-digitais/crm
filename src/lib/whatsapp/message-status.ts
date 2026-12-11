@@ -38,7 +38,7 @@ export function furthestReachableStatus(
 ): MessageStatus | null {
   let reached: string = current
   let moved = false
-  const ordered = [...candidates].sort((a, b) => applyOrder(a) - applyOrder(b))
+  const ordered = candidates.toSorted((a, b) => applyOrder(a) - applyOrder(b))
   for (const candidate of ordered) {
     if (canAdvanceMessageStatus(reached, candidate)) {
       reached = candidate

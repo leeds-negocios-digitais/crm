@@ -77,7 +77,7 @@ const agents = new Map<string, Agent>()
 
 function agentFor(options: DeliverableUrlOptions): Agent {
   const allowed = normalizedHostSet(options.allowPrivateHosts)
-  const key = [...allowed].sort().join(',')
+  const key = [...allowed].toSorted().join(',')
   let agent = agents.get(key)
   if (!agent) {
     agent = createPinnedAgent(allowed)

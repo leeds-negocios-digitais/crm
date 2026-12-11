@@ -88,7 +88,7 @@ export async function embedTexts(
         code: 'embeddings_malformed',
       })
     }
-    const ordered = [...rows].sort((a, b) => a.index! - b.index!)
+    const ordered = rows.toSorted((a, b) => a.index! - b.index!)
     for (const r of ordered) {
       if (!Array.isArray(r.embedding)) {
         throw new AiError(t('ai.embeddingsMissingVector'), {

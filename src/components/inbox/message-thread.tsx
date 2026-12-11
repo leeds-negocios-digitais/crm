@@ -297,9 +297,8 @@ export function MessageThread({
     if (!messages.length) return { expired: false, remaining: "" };
 
     // Find last customer message
-    const lastCustomerMsg = [...messages]
-      .reverse()
-      .find((m) => m.sender_type === "customer");
+    const lastCustomerMsg = messages
+      .findLast((m) => m.sender_type === "customer");
 
     if (!lastCustomerMsg) return { expired: true, remaining: tTimer("noCustomerMessages") };
 
@@ -375,7 +374,7 @@ export function MessageThread({
       if (error) {
         console.error("Failed to fetch messages:", error);
       } else {
-        const newestPage = ((data ?? []) as Message[]).slice().reverse();
+        const newestPage = ((data ?? []) as Message[]).toReversed();
         setOlderPages({
           conversationId,
           hasOlder: newestPage.length === MESSAGE_PAGE_SIZE,
@@ -411,7 +410,7 @@ export function MessageThread({
         toast.error(t("loadOlderFailed"));
         return;
       }
-      const olderPage = ((data ?? []) as Message[]).slice().reverse();
+      const olderPage = ((data ?? []) as Message[]).toReversed();
       setOlderPages({
         conversationId,
         hasOlder: olderPage.length === MESSAGE_PAGE_SIZE,

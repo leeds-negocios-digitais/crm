@@ -330,7 +330,7 @@ export function PipelineSettings({
                     placeholder={t("newStageNamePlaceholder")}
                     className="border-border bg-muted text-sm text-foreground"
                     onKeyDown={(e) => {
-                      if (e.key === "Enter") handleAddStage();
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing) handleAddStage();
                     }}
                   />
                   <Button

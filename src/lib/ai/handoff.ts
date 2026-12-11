@@ -24,9 +24,8 @@ export function buildHandoffSummary(args: {
 }, t: Translate = getT('Handoff')): string {
   const { messages, replyCount } = args
 
-  const lastCustomer = [...messages]
-    .reverse()
-    .find((m) => m.role === 'user' && m.content.trim())
+  const lastCustomer = messages
+    .findLast((m) => m.role === 'user' && m.content.trim())
 
   const base = t('summary', { count: replyCount })
 
