@@ -2019,7 +2019,8 @@
       "deals": "딜 & 통화",
       "inbox": "인박스",
       "members": "팀원",
-      "api": "API 키"
+      "api": "API 키",
+      "calendar": "Google 캘린더"
     },
     "groups": {
       "account": "계정",
@@ -2303,6 +2304,36 @@
       "textPlaceholder": "삽입할 메시지 텍스트",
       "cancel": "취소",
       "save": "저장"
+    },
+    "calendar": {
+      "title": "Google 캘린더",
+      "description": "봇이 이 캘린더에서 빈 시간을 확인하고 예약, 변경, 취소합니다.",
+      "notConnected": "연결된 Google 계정이 없습니다.",
+      "connect": "Google 연결",
+      "reconnect": "다시 연결",
+      "disconnect": "연결 해제",
+      "disconnected": "Google 연결이 해제되었습니다.",
+      "save": "저장",
+      "saved": "설정이 저장되었습니다.",
+      "saveFailed": "저장하지 못했습니다. 입력값을 확인하세요.",
+      "loadFailed": "불러오지 못했습니다. 관리자만 접근할 수 있습니다.",
+      "broken": "Google이 접근을 거부했습니다. 계정을 다시 연결하세요.",
+      "calendarId": "캘린더 ID",
+      "timezone": "시간대",
+      "duration_min": "소요 시간(분)",
+      "buffer_min": "예약 간 간격(분)",
+      "min_notice_min": "최소 사전 예약(분)",
+      "max_days": "예약 가능 기간(일)",
+      "weekdays": "근무 요일",
+      "hours": "근무 시간",
+      "opens": "시작",
+      "closes": "종료",
+      "result": {
+        "connected": "Google 계정이 연결되었습니다.",
+        "failed": "연결에 실패했습니다. 다시 시도하세요.",
+        "scopes": "Google 화면에서 모든 캘린더 권한을 선택하세요.",
+        "unconfigured": "서버에 Google 연동이 아직 설정되지 않았습니다."
+      }
     }
   },
   "SignupPage": {

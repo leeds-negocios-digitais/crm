@@ -2019,7 +2019,8 @@
       "deals": "Deals & currency",
       "inbox": "Inbox",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "calendar": "Google Calendar"
     },
     "groups": {
       "account": "Account",
@@ -2303,6 +2304,36 @@
       "textPlaceholder": "The message text to insert",
       "cancel": "Cancel",
       "save": "Save"
+    },
+    "calendar": {
+      "title": "Google Calendar",
+      "description": "The bot checks free times, books, reschedules and cancels on this calendar.",
+      "notConnected": "No Google account connected.",
+      "connect": "Connect Google",
+      "reconnect": "Reconnect",
+      "disconnect": "Disconnect",
+      "disconnected": "Google disconnected.",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "saveFailed": "Could not save. Check the fields.",
+      "loadFailed": "Could not load. Only admins have access.",
+      "broken": "Google refused access. Reconnect the account.",
+      "calendarId": "Calendar ID",
+      "timezone": "Time zone",
+      "duration_min": "Duration (minutes)",
+      "buffer_min": "Gap between appointments (minutes)",
+      "min_notice_min": "Minimum notice (minutes)",
+      "max_days": "Booking window (days)",
+      "weekdays": "Working days",
+      "hours": "Working hours",
+      "opens": "Opens",
+      "closes": "Closes",
+      "result": {
+        "connected": "Google account connected.",
+        "failed": "Connection failed. Try again.",
+        "scopes": "Tick every calendar permission on Google's screen.",
+        "unconfigured": "Google integration is not configured on the server yet."
+      }
     }
   },
   "SignupPage": {

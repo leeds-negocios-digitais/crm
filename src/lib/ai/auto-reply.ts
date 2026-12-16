@@ -7,6 +7,7 @@ import { buildSystemPrompt } from './defaults'
 import { buildHandoffSummary } from './handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
+import { generateCalendarReply, loadCalendar } from '@/lib/calendar/agent-reply'
 import {
   engineSendText,
   loadAccountMetaCredentials,
@@ -136,11 +137,21 @@ export async function dispatchInboundToAiReply(
       knowledge,
     })
 
-    const { text, handoff, usage } = await generateReply({
-      config,
-      systemPrompt,
-      messages,
-    })
+    // With a connected calendar the reply runs as an agent with tools;
+    // otherwise it stays the plain text generation.
+    const calendar = await loadCalendar(db, accountId)
+    const { text, handoff, usage } = calendar
+      ? await generateCalendarReply({
+          db,
+          calendar,
+          config,
+          systemPrompt,
+          messages,
+          accountId,
+          conversationId,
+          contactId,
+        })
+      : await generateReply({ config, systemPrompt, messages })
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
