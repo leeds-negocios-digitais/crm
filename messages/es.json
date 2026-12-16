@@ -2019,7 +2019,8 @@
       "deals": "Negocios y moneda",
       "inbox": "Bandeja de entrada",
       "members": "Miembros del equipo",
-      "api": "Claves de API"
+      "api": "Claves de API",
+      "calendar": "Google Calendar"
     },
     "groups": {
       "account": "Cuenta",
@@ -2303,6 +2304,36 @@
       "textPlaceholder": "El texto del mensaje que se insertará",
       "cancel": "Cancelar",
       "save": "Guardar"
+    },
+    "calendar": {
+      "title": "Google Calendar",
+      "description": "El bot consulta horarios libres, agenda, reprograma y cancela en este calendario.",
+      "notConnected": "Ninguna cuenta de Google conectada.",
+      "connect": "Conectar Google",
+      "reconnect": "Reconectar",
+      "disconnect": "Desconectar",
+      "disconnected": "Google desconectado.",
+      "save": "Guardar",
+      "saved": "Configuración guardada.",
+      "saveFailed": "No se pudo guardar. Revise los campos.",
+      "loadFailed": "No se pudo cargar. Solo los administradores tienen acceso.",
+      "broken": "Google rechazó el acceso. Reconecte la cuenta.",
+      "calendarId": "ID del calendario",
+      "timezone": "Zona horaria",
+      "duration_min": "Duración (minutos)",
+      "buffer_min": "Intervalo entre citas (minutos)",
+      "min_notice_min": "Antelación mínima (minutos)",
+      "max_days": "Antelación máxima (días)",
+      "weekdays": "Días de atención",
+      "hours": "Horario de atención",
+      "opens": "Inicio",
+      "closes": "Fin",
+      "result": {
+        "connected": "Cuenta de Google conectada.",
+        "failed": "La conexión falló. Inténtelo de nuevo.",
+        "scopes": "Marque todos los permisos de calendario en la pantalla de Google.",
+        "unconfigured": "La integración con Google aún no está configurada en el servidor."
+      }
     }
   },
   "SignupPage": {

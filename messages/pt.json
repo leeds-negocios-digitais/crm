@@ -2019,7 +2019,8 @@
       "deals": "Negócios e moeda",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
-      "api": "Chaves de API"
+      "api": "Chaves de API",
+      "calendar": "Google Agenda"
     },
     "groups": {
       "account": "Conta",
@@ -2303,6 +2304,36 @@
       "textPlaceholder": "O texto da mensagem a inserir",
       "cancel": "Cancelar",
       "save": "Salvar"
+    },
+    "calendar": {
+      "title": "Google Agenda",
+      "description": "O bot consulta horários livres, marca, remarca e cancela neste calendário.",
+      "notConnected": "Nenhuma conta Google conectada.",
+      "connect": "Conectar Google",
+      "reconnect": "Reconectar",
+      "disconnect": "Desconectar",
+      "disconnected": "Google desconectado.",
+      "save": "Salvar",
+      "saved": "Configurações salvas.",
+      "saveFailed": "Não foi possível salvar. Confira os campos.",
+      "loadFailed": "Não foi possível carregar. Apenas administradores acessam.",
+      "broken": "O Google recusou o acesso. Reconecte a conta.",
+      "calendarId": "ID do calendário",
+      "timezone": "Fuso horário",
+      "duration_min": "Duração (minutos)",
+      "buffer_min": "Intervalo entre atendimentos (minutos)",
+      "min_notice_min": "Antecedência mínima (minutos)",
+      "max_days": "Antecedência máxima (dias)",
+      "weekdays": "Dias de atendimento",
+      "hours": "Horário de atendimento",
+      "opens": "Início",
+      "closes": "Fim",
+      "result": {
+        "connected": "Conta Google conectada.",
+        "failed": "A conexão falhou. Tente de novo.",
+        "scopes": "Marque todas as permissões de agenda na tela do Google.",
+        "unconfigured": "A integração com o Google ainda não foi configurada no servidor."
+      }
     }
   },
   "SignupPage": {
