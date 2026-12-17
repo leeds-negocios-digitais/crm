@@ -64,6 +64,8 @@ export interface GenerateResult {
   handoff: boolean
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
+  /** Offered times, to send as a selectable list. */
+  slots?: { inicio: string; texto: string }[]
 }
 
 /**

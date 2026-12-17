@@ -74,6 +74,8 @@ export interface EventInput {
   description: string
   start: string
   end: string
+  /** Gets the calendar invite by email. */
+  attendee?: string
 }
 
 export interface GoogleCalendar {
@@ -115,23 +117,25 @@ export function googleCalendar(refreshToken: string, calendarId: string): Google
       if (!calendar || calendar.errors?.length) throw new Error('Calendar not accessible')
       return calendar.busy ?? []
     },
-    async insertEvent({ summary, description, start, end }) {
-      const data = (await call('POST', events, {
+    async insertEvent({ summary, description, start, end, attendee }) {
+      const data = (await call('POST', `${events}?sendUpdates=all&conferenceDataVersion=1`, {
         summary,
         description,
         start: { dateTime: start },
         end: { dateTime: end },
+        attendees: attendee ? [{ email: attendee }] : undefined,
+        conferenceData: { createRequest: { requestId: crypto.randomUUID(), conferenceSolutionKey: { type: 'hangoutsMeet' } } },
       })) as { id: string }
       return data.id
     },
     async patchEvent(eventId, start, end) {
-      await call('PATCH', `${events}/${encodeURIComponent(eventId)}`, {
+      await call('PATCH', `${events}/${encodeURIComponent(eventId)}?sendUpdates=all`, {
         start: { dateTime: start },
         end: { dateTime: end },
       })
     },
     async deleteEvent(eventId) {
-      await call('DELETE', `${events}/${encodeURIComponent(eventId)}`)
+      await call('DELETE', `${events}/${encodeURIComponent(eventId)}?sendUpdates=all`)
     },
   }
 }

@@ -41,6 +41,7 @@ function setup(results: Parameters<typeof fakeDb>[0]) {
     schedule: DEFAULT_SCHEDULE,
     google,
     contact: { name: 'Ana', phone: '5551999990000' },
+    userId: 'user',
     now,
   })
   const run = (name: string, input: unknown) => tools.find((t) => t.name === name)!.run(input, ctx)
@@ -49,10 +50,61 @@ function setup(results: Parameters<typeof fakeDb>[0]) {
 
 describe('calendar tools', () => {
   it('books with the contact data from the database, not from the model', async () => {
-    const { google, run } = setup([{ data: [] }, { data: { id: 'ap-1' } }])
+    const { google, run } = setup([{ data: [] }, { data: { name: 'Ana', email: 'ana@x.com' } }, { data: { id: 'ap-1' } }])
     await run('book_appointment', { inicio: start })
     expect(google.insertEvent.mock.calls[0][0].summary).toContain('Ana')
     expect(google.insertEvent.mock.calls[0][0].description).toContain('5551999990000')
+  })
+
+  it('invites the customer by email', async () => {
+    const { google, run } = setup([{ data: [] }, { data: { name: 'Ana', email: 'ana@x.com' } }, { data: { id: 'ap-1' } }])
+    await run('book_appointment', { inicio: start })
+    expect(google.insertEvent.mock.calls[0][0].attendee).toBe('ana@x.com')
+  })
+
+  it('asks for the email before booking, unless the customer refused', async () => {
+    const asked = setup([{ data: [] }, { data: { name: 'Ana', email: null } }])
+    await expect(asked.run('book_appointment', { inicio: start })).rejects.toThrow('e-mail')
+    expect(asked.google.insertEvent).not.toHaveBeenCalled()
+    const refused = setup([{ data: [] }, { data: { name: 'Ana', email: null } }, { data: { id: 'ap-1' } }])
+    await refused.run('book_appointment', { inicio: start, sem_email: true })
+    expect(refused.google.insertEvent).toHaveBeenCalled()
+  })
+
+  it('keeps links and markup out of the invite title', async () => {
+    const { google, run } = setup([{ data: [] }, { data: { name: 'Ganhe R$ 500: http://x.co\n<b>', email: 'a@x.com' } }, { data: { id: 'ap-1' } }])
+    await run('book_appointment', { inicio: start })
+    expect(google.insertEvent.mock.calls[0][0].summary).not.toMatch(/[:/<$\n]|\.co/)
+  })
+
+  it('puts what was collected in the invite, without staff notes or links', async () => {
+    const { google, calls, run } = setup([
+      { data: [] },
+      { data: { name: 'Ana Souza', email: 'ana@x.com', company: 'Imob Sul' } },
+      { data: { id: 'ap-1' } },
+      { data: [
+        { note_text: 'Informado no WhatsApp\nCidade: Canoas' },
+        { note_text: 'Cliente difícil, cobrar caro' },
+        { note_text: 'Informado no WhatsApp\nObservações: 80 leads por mês, ver http://x.co' },
+      ] },
+    ])
+    await run('book_appointment', { inicio: start })
+    const { description } = google.insertEvent.mock.calls[0][0]
+    for (const text of ['Ana Souza', 'Imob Sul', '5551999990000', 'Cidade: Canoas', '80 leads por mês']) {
+      expect(description).toContain(text)
+    }
+    expect(description).not.toContain('difícil')
+    expect(description).not.toContain('http')
+    expect(calls).toContainEqual(['eq', 'contact_id', 'contact'])
+  })
+
+  it('saves contact data only on this contact, extras as a note', async () => {
+    const { calls, run } = setup([])
+    await run('save_contact_info', { email: 'ana@x.com', cidade: 'Canoas' })
+    expect(calls).toContainEqual(['update', { email: 'ana@x.com' }])
+    expect(calls).toContainEqual(['eq', 'id', 'contact'])
+    expect(calls).toContainEqual(['eq', 'account_id', 'acc'])
+    expect(calls).toContainEqual(['insert', { account_id: 'acc', contact_id: 'contact', user_id: 'user', note_text: 'Informado no WhatsApp\nCidade: Canoas' }])
   })
 
   it('refuses a second future appointment for the same contact', async () => {
@@ -84,7 +136,7 @@ describe('calendar tools', () => {
   })
 
   it('releases the claim when Google fails', async () => {
-    const { google, calls, run } = setup([{ data: [] }, { data: { id: 'ap-1' } }])
+    const { google, calls, run } = setup([{ data: [] }, { data: { name: 'Ana', email: 'ana@x.com' } }, { data: { id: 'ap-1' } }])
     google.insertEvent.mockRejectedValue(new Error('boom'))
     await expect(run('book_appointment', { inicio: start })).rejects.toThrow('boom')
     expect(calls.some(([m]) => m === 'delete')).toBe(true)

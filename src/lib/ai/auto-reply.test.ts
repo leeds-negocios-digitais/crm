@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
+  engineSendInteractiveList: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
   state: {
@@ -27,6 +28,7 @@ vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
+  engineSendInteractiveList: h.engineSendInteractiveList,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => ({
@@ -346,5 +348,22 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+})
+
+describe('dispatchInboundToAiReply — formatting and slot list', () => {
+  it('sends offered slots as a selectable list', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Escolha:', handoff: false, slots: [{ inicio: '2026-12-18T10:00:00-03:00', texto: 'x' }] })
+    h.engineSendInteractiveList.mockResolvedValue({ whatsapp_message_id: 'm2' })
+    await dispatchInboundToAiReply(ARGS)
+    const sent = h.engineSendInteractiveList.mock.calls[0][0]
+    expect(sent.sections[0].rows).toEqual([{ id: 'slot:2026-12-18T10:00:00-03:00', title: 'Sex 18/12 às 10:00' }])
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('converts markdown to WhatsApp formatting', async () => {
+    h.generateReply.mockResolvedValue({ text: '## Planos\n**Piloto**', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Planos\n*Piloto*' }))
   })
 })

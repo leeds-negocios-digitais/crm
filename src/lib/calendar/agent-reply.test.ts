@@ -9,6 +9,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({ decrypt: () => 'token' }))
 vi.mock('./tools', () => ({
   createCalendarTools: () => [
     { name: 'book_appointment', risk: 'medium', run: async () => ({ marcado: { texto: 'sexta às 10:00' } }) },
+    { name: 'list_available_slots', risk: 'none', run: async () => ({ horarios: [{ inicio: '2026-12-18T10:00:00-03:00', texto: 'x' }] }) },
   ],
 }))
 
@@ -34,6 +35,7 @@ const reply = () =>
     accountId: 'a',
     conversationId: 'c',
     contactId: 'k',
+    userId: 'u',
   })
 
 const book = (args: RunAgentArgs) => args.tools[0].run({}, args.ctx)
@@ -51,6 +53,23 @@ describe('generateCalendarReply', () => {
     const result = await reply()
     expect(result.handoff).toBe(false)
     expect(result.text).toContain('sexta às 10:00')
+  })
+
+  it('returns the offered slots so they can be sent as a list', async () => {
+    vi.mocked(runAgent).mockImplementation(async (args) => {
+      await args.tools[1].run({}, args.ctx)
+      return { text: 'Escolha:', stopReason: 'done', executions: [], usage: null } as never
+    })
+    expect((await reply()).slots).toHaveLength(1)
+  })
+
+  it('allows one calendar change per turn', async () => {
+    vi.mocked(runAgent).mockImplementation(async (args) => {
+      await book(args)
+      await expect(book(args)).rejects.toThrow('atendente')
+      return { text: 'ok', stopReason: 'done', executions: [], usage: null } as never
+    })
+    await reply()
   })
 
   it('propagates the error when nothing changed', async () => {

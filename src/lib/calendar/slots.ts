@@ -80,6 +80,18 @@ export function formatSlot(at: Date, timeZone: string): string {
   return `${day} às ${offsetIso(at, timeZone).slice(11, 16)}`
 }
 
+/** Id prefix of the list rows the bot sends; a tap on one goes back to the AI. */
+export const SLOT_REPLY_PREFIX = 'slot:'
+
+/** Short label for a list row (Meta allows 24 characters). */
+export function slotTitle(inicio: string): string {
+  // `inicio` carries the schedule's offset, so its date and time are already local.
+  const day = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', weekday: 'short' })
+    .format(new Date(`${inicio.slice(0, 10)}T12:00:00Z`))
+    .replace('.', '')
+  return `${day[0].toUpperCase()}${day.slice(1)} ${inicio.slice(8, 10)}/${inicio.slice(5, 7)} às ${inicio.slice(11, 16)}`
+}
+
 /** Every bookable start between two local days, within notice and window. */
 export function gridSlots(s: Schedule, fromDay: string, toDay: string, now: Date): Date[] {
   const earliest = now.getTime() + s.minNoticeMin * MIN

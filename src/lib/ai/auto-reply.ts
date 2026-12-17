@@ -9,10 +9,12 @@ import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import { generateCalendarReply, loadCalendar } from '@/lib/calendar/agent-reply'
 import {
+  engineSendInteractiveList,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
+import { SLOT_REPLY_PREFIX, slotTitle } from '@/lib/calendar/slots'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
 interface DispatchArgs {
@@ -140,7 +142,7 @@ export async function dispatchInboundToAiReply(
     // With a connected calendar the reply runs as an agent with tools;
     // otherwise it stays the plain text generation.
     const calendar = await loadCalendar(db, accountId)
-    const { text, handoff, usage } = calendar
+    const { text, handoff, usage, slots } = calendar
       ? await generateCalendarReply({
           db,
           calendar,
@@ -150,6 +152,7 @@ export async function dispatchInboundToAiReply(
           accountId,
           conversationId,
           contactId,
+          userId: configOwnerUserId,
         })
       : await generateReply({ config, systemPrompt, messages })
 
@@ -224,17 +227,29 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text,
-      aiGenerated: true,
-    })
+    const target = { accountId, userId: configOwnerUserId, conversationId, contactId }
+    const body = toWhatsApp(text)
+    // 1024 is Meta's limit for the body of an interactive message.
+    if (slots?.length && body.length <= 1024) {
+      const rows = slots.slice(0, 10).map((s) => ({ id: `${SLOT_REPLY_PREFIX}${s.inicio}`, title: slotTitle(s.inicio) }))
+      try {
+        await engineSendInteractiveList({ ...target, bodyText: body, buttonLabel: 'Ver horários', sections: [{ rows }] })
+      } catch (err) {
+        console.error('[ai auto-reply] slot list failed, sending text:', err)
+        const times = rows.map((r) => `• ${r.title}`).join('\n')
+        await engineSendText({ ...target, text: `${body}\n\n${times}`, aiGenerated: true })
+      }
+      return
+    }
+    await engineSendText({ ...target, text: body, aiGenerated: true })
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+/** Models write Markdown; WhatsApp uses single asterisks and has no headings. */
+function toWhatsApp(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/^#{1,6}\s+/gm, '')
 }
 
 async function hasNewerInbound(
