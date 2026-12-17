@@ -951,7 +951,9 @@ async function processMessage(
   // eligibility gates + try/catch and never throws.
   // Taps are for flows and automations, except on the bot's own time list.
   const aiTap = !interactiveReplyId || interactiveReplyId.startsWith(SLOT_REPLY_PREFIX)
-  if (!contentConsumed && aiTap && inboundText.trim()) {
+  // Files get a fixed "please write" answer, caption or not.
+  const media = ['audio', 'image', 'video', 'document', 'sticker'].includes(message.type)
+  if (!contentConsumed && aiTap && (media || inboundText.trim())) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
@@ -960,6 +962,7 @@ async function processMessage(
       // Lets the bot show "typing…" (and mark the message read) while
       // the reply is generated.
       inboundMessageId: message.id,
+      media,
     })
   }
 

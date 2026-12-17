@@ -577,6 +577,19 @@ describe('inbound webhook: tap on the bot time list', () => {
   })
 })
 
+describe('inbound webhook: media for the bot', () => {
+  it('dispatches an audio with no text', async () => {
+    await runWebhook({
+      id: 'wamid.AUD1',
+      from: '15551230000',
+      timestamp: '1700000000',
+      type: 'audio',
+      audio: { id: 'media-1', mime_type: 'audio/ogg' },
+    })
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledWith(expect.objectContaining({ media: true }))
+  })
+})
+
 describe('inbound webhook: unsupported messages keep Meta’s reason', () => {
   // Meta sends `type: 'unsupported'` with no content and an `errors[0]`
   // saying why — the only account of what the customer sent, since there

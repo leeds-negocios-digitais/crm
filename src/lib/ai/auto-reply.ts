@@ -29,7 +29,12 @@ interface DispatchArgs {
    *  a typing indicator (which also marks it read) is shown while the
    *  reply is generated. Optional so older callers keep working. */
   inboundMessageId?: string
+  /** The inbound is a file the model can't read (audio, image, video, …). */
+  media?: boolean
 }
+
+const MEDIA_REPLY =
+  'Recebi aqui, obrigado! 🙂\n\nAinda não consigo ouvir áudios nem abrir imagens, vídeos ou arquivos. Você pode me escrever em texto?'
 
 /**
  * AI auto-reply for a freshly-arrived inbound message.
@@ -95,6 +100,25 @@ export async function dispatchInboundToAiReply(
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+
+    if (args.media) {
+      // A burst of files gets one answer: only the newest one replies.
+      if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
+      const { data: claimed } = await db.rpc('claim_ai_reply_slot', {
+        conversation_id: conversationId,
+        max_replies: config.autoReplyMaxPerConversation,
+      })
+      if (claimed !== true) return
+      await engineSendText({
+        accountId,
+        userId: configOwnerUserId,
+        conversationId,
+        contactId,
+        text: MEDIA_REPLY,
+        aiGenerated: true,
+      })
+      return
+    }
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return

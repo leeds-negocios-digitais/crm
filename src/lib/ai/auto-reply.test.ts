@@ -367,3 +367,21 @@ describe('dispatchInboundToAiReply — formatting and slot list', () => {
     expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Planos\n*Piloto*' }))
   })
 })
+
+describe('dispatchInboundToAiReply — media', () => {
+  it('asks for text without calling the model, even with no text history', async () => {
+    h.buildConversationContext.mockResolvedValue([])
+    h.generateReply.mockClear()
+    await dispatchInboundToAiReply({ ...ARGS, media: true })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('escrever') }))
+    expect(h.state.rpcCalls).toHaveLength(1)
+  })
+
+  it('stays quiet when a human owns the thread', async () => {
+    h.state.conv = { assigned_agent_id: 'agent-1', ai_autoreply_disabled: false, ai_reply_count: 0 }
+    h.engineSendText.mockClear()
+    await dispatchInboundToAiReply({ ...ARGS, media: true })
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
