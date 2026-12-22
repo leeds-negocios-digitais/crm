@@ -3,6 +3,7 @@ import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadAiConfig } from '@/lib/ai/config'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
+import { filesPrompt, loadAiFiles, takeFiles } from '@/lib/ai/files'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
@@ -81,14 +82,20 @@ export async function POST(request: Request) {
       config,
       latestUserMessage(messages),
     )
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    const available = await loadAiFiles(supabase, accountId)
+    const systemPrompt = [
+      buildSystemPrompt({ userPrompt: config.systemPrompt, mode: 'auto_reply', knowledge }),
+      filesPrompt(available),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
 
     const { text, handoff } = await generateReply({ config, systemPrompt, messages })
-    return NextResponse.json({ reply: text, handoff })
+    const reply = takeFiles(text, available)
+    return NextResponse.json({
+      reply: [reply.text, ...reply.files.map((f) => `📎 ${f.filename}`)].filter(Boolean).join('\n\n'),
+      handoff,
+    })
   } catch (err) {
     if (err instanceof AiError) {
       return NextResponse.json(

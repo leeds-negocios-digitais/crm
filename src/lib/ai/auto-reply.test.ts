@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
+  engineSendMedia: vi.fn(),
+  loadAiFiles: vi.fn(),
   engineSendInteractiveList: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
@@ -27,9 +29,14 @@ const h = vi.hoisted(() => ({
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
+vi.mock('./files', async (actual) => ({
+  ...(await actual<typeof import('./files')>()),
+  loadAiFiles: h.loadAiFiles,
+}))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
+  engineSendMedia: h.engineSendMedia,
   engineSendInteractiveList: h.engineSendInteractiveList,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
 }))
@@ -157,6 +164,8 @@ beforeEach(() => {
   h.retrieveKnowledge.mockResolvedValue([])
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
   h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'm1' })
+  h.engineSendMedia.mockReset().mockResolvedValue({ whatsapp_message_id: 'm2' })
+  h.loadAiFiles.mockResolvedValue([])
   h.loadAccountMetaCredentials.mockResolvedValue({
     phoneNumberId: 'pn-1',
     accessToken: 'tok',
@@ -508,5 +517,40 @@ describe('dispatchInboundToAiReply — limit restarts after 24 h of silence', ()
     await dispatchInboundToAiReply(ARGS)
     expect(h.state.updates).toEqual([])
     expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — files', () => {
+  const PORTFOLIO = {
+    name: 'Portfólio',
+    description: 'Serviços em inox',
+    filename: 'Portfólio.pdf',
+    url: '/api/media/flow-media/account-a/1-p.pdf',
+    sent: false,
+  }
+  beforeEach(() => h.loadAiFiles.mockResolvedValue([PORTFOLIO]))
+
+  it('sends the text, then the file the model chose', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Segue nosso portfólio:\n\n[[FILE:1]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply.mock.lastCall![0].systemPrompt).toContain('1. Portfólio')
+    expect(h.engineSendText).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Segue nosso portfólio:' }))
+    expect(h.engineSendMedia).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'document', link: PORTFOLIO.url, filename: 'Portfólio.pdf', accountId: 'acct-1', aiGenerated: true }),
+    )
+  })
+
+  it('hands off when the file cannot be sent', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Segue: [[FILE:1]]', handoff: false })
+    h.engineSendMedia.mockRejectedValue(new Error('meta'))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
+  })
+
+  it('sends no file when the slot claim is lost', async () => {
+    h.state.claim = false
+    h.generateReply.mockResolvedValue({ text: 'Segue: [[FILE:1]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendMedia).not.toHaveBeenCalled()
   })
 })

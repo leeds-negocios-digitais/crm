@@ -2291,6 +2291,27 @@
       "baseUrlHint": "URL base de la API compatible con OpenAI, por ejemplo https://api.groq.com/openai/v1. /chat/completions se añade automáticamente, salvo que incluyas esa ruta.",
       "missingBaseUrl": "Introduce la URL base de la API compatible con OpenAI."
     },
+    "aiFiles": {
+      "title": "Archivos que el bot puede enviar",
+      "description": "El bot envía estos archivos cuando el cliente los pide o cuando responden a su duda. Solo envía lo que está en esta lista.",
+      "empty": "Aún no hay archivos.",
+      "add": "Añadir archivo",
+      "file": "Archivo",
+      "fileHint": "PDF, Word, Excel, PowerPoint o texto, hasta 16 MB. Mejor en PDF. Cualquier cliente que hable con el bot puede recibir el archivo.",
+      "name": "Nombre",
+      "namePlaceholder": "ej.: Portafolio de servicios",
+      "when": "Qué es y cuándo enviarlo",
+      "whenPlaceholder": "ej.: Fotos y descripción de nuestros servicios. Enviar cuando pregunten qué hacemos.",
+      "save": "Guardar archivo",
+      "cancel": "Cancelar",
+      "remove": "Eliminar {name}",
+      "removeConfirm": "El bot dejará de enviar este archivo. ¿Eliminarlo?",
+      "saved": "Archivo añadido.",
+      "loadFailed": "No se pudieron cargar los archivos.",
+      "saveFailed": "No se pudo guardar el archivo.",
+      "removeFailed": "No se pudo eliminar el archivo.",
+      "tooLarge": "El archivo supera los 16 MB."
+    },
     "aiKnowledge": {
       "loadFailed": "Error al cargar la base de conocimiento",
       "openFailed": "Error al abrir el documento",

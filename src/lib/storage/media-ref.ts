@@ -20,7 +20,9 @@ const ACCOUNT_FOLDER = new RegExp(`^account-(${UUID_PATTERN})$`);
 const LEGACY_PUBLIC_URL = new RegExp(
   `^https?://[^/?#]+/storage/v1/object/public/([a-z-]+)/((?:account-)?${UUID_PATTERN}/[^?#]+)(?:[?#].*)?$`,
 );
-const UNSAFE_SEGMENT_CHARS = /[\\/\u0000-\u001f\u007f]/;
+// "%", "?" and "#" in an already decoded segment would be read again by
+// Storage, which turns "%2e%2e" into "..".
+const UNSAFE_SEGMENT_CHARS = /[\\/%?#\u0000-\u001f\u007f]/;
 
 export function isMediaBucket(value: string): value is MediaBucket {
   return (PRIVATE_MEDIA_BUCKETS as readonly string[]).includes(value);

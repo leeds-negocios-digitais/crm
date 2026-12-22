@@ -2,6 +2,7 @@ import { supabaseAdmin } from './admin-client'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
+import { filesPrompt, loadAiFiles, takeFiles } from './files'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
 import { runHandoff } from './run-handoff'
@@ -10,6 +11,7 @@ import { latestUserMessage } from './query'
 import { generateCalendarReply, loadCalendar } from '@/lib/calendar/agent-reply'
 import {
   engineSendInteractiveList,
+  engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
@@ -175,16 +177,18 @@ export async function dispatchInboundToAiReply(
       latestUserMessage(messages),
     )
 
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    const available = await loadAiFiles(db, accountId, conversationId)
+    const systemPrompt = [
+      buildSystemPrompt({ userPrompt: config.systemPrompt, mode: 'auto_reply', knowledge }),
+      filesPrompt(available),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
 
     // With a connected calendar the reply runs as an agent with tools;
     // otherwise it stays the plain text generation.
     const calendar = await loadCalendar(db, accountId)
-    const { text, handoff, usage, slots } = calendar
+    const { text: raw, handoff, usage, slots } = calendar
       ? await generateCalendarReply({
           db,
           calendar,
@@ -197,6 +201,7 @@ export async function dispatchInboundToAiReply(
           userId: configOwnerUserId,
         })
       : await generateReply({ config, systemPrompt, messages })
+    const { text, files } = takeFiles(raw, available)
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -212,7 +217,7 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || !text) {
+    if (handoff || (!text && files.length === 0)) {
       // The model can't (or shouldn't) answer.
       await runHandoff({ db, config, messages, replyCount, target })
       return
@@ -258,9 +263,26 @@ export async function dispatchInboundToAiReply(
         const times = rows.map((r) => `• ${r.title}`).join('\n')
         await engineSendText({ ...target, text: `${body}\n\n${times}`, aiGenerated: true })
       }
-      return
+    } else if (body) {
+      await engineSendText({ ...target, text: body, aiGenerated: true })
     }
-    await engineSendText({ ...target, text: body, aiGenerated: true })
+
+    try {
+      for (const file of files) {
+        await engineSendMedia({
+          ...target,
+          kind: 'document',
+          link: file.url,
+          caption: file.name,
+          filename: file.filename,
+          aiGenerated: true,
+        })
+      }
+    } catch (err) {
+      // The text already announced the file, so a person has to follow up.
+      console.error('[ai auto-reply] file send failed:', err)
+      await runHandoff({ db, config, messages, replyCount, target })
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
