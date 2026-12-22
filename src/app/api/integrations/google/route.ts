@@ -6,7 +6,7 @@ import { calendarSettingsSchema } from '@/lib/calendar/settings'
 import { decrypt } from '@/lib/whatsapp/encryption'
 
 const COLUMNS =
-  'calendar_id, timezone, duration_min, buffer_min, min_notice_min, max_days, weekdays, hours, last_error'
+  'appointment_name, calendar_id, timezone, duration_min, buffer_min, min_notice_min, max_days, weekdays, hours, last_error'
 
 /** GET (admin+): connection status and settings. Never returns the token. */
 export async function GET() {

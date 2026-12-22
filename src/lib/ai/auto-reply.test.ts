@@ -20,6 +20,7 @@ const h = vi.hoisted(() => ({
     updates: [] as { payload: Record<string, unknown>; isNull: string[] }[],
     rpcCalls: [] as { name: string; args: unknown }[],
     latestInbound: [] as { message_id: string }[],
+    recentMessages: [] as { id: string }[],
   },
 }))
 
@@ -50,12 +51,26 @@ vi.mock('./admin-client', () => ({
         return chain
       }
       if (table === 'messages') {
+        let columns = ''
         const chain = {
-          select: () => chain,
+          select: (c: string) => {
+            columns = c
+            return chain
+          },
           eq: () => chain,
           order: () => chain,
+          gte: () => chain,
+          lt: () => chain,
           limit: () =>
-            Promise.resolve({ data: h.state.latestInbound, error: null }),
+            Promise.resolve({
+              data:
+                columns === 'created_at'
+                  ? [{ created_at: '2026-12-21T12:00:00Z' }]
+                  : columns === 'id'
+                    ? h.state.recentMessages
+                    : h.state.latestInbound,
+              error: null,
+            }),
         }
         return chain
       }
@@ -81,6 +96,8 @@ vi.mock('./admin-client', () => ({
             eq: () => ({
               select: () =>
                 Promise.resolve({ data: h.state.paused, error: null }),
+              // the 24 h reset: .eq().eq().is()
+              is: () => Promise.resolve({ error: null }),
             }),
           })
           return { eq: () => filter }
@@ -134,6 +151,7 @@ beforeEach(() => {
   h.state.updates = []
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
+  h.state.recentMessages = [{ id: 'm0' }]
   h.loadAiConfig.mockResolvedValue(aiConfig())
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
@@ -444,6 +462,51 @@ describe('dispatchInboundToAiReply — media', () => {
     h.state.conv = { assigned_agent_id: 'agent-1', ai_autoreply_disabled: false, ai_reply_count: 0 }
     h.engineSendText.mockClear()
     await dispatchInboundToAiReply({ ...ARGS, media: true })
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — limit restarts after 24 h of silence', () => {
+  const RESET = { ai_reply_count: 0, ai_autoreply_disabled: false, ai_handoff_summary: null }
+  const conv = (over: Record<string, unknown> = {}) => ({
+    assigned_agent_id: null,
+    ai_autoreply_disabled: false,
+    ai_reply_count: 3,
+    ai_handoff_summary: null,
+    ...over,
+  })
+
+  it('answers a returning customer instead of transferring them', async () => {
+    h.state.conv = conv()
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates.map((u) => u.payload)).toEqual([RESET])
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello!' }))
+  })
+
+  it('keeps the limit while the conversation is still going', async () => {
+    h.state.conv = conv()
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates.map((u) => u.payload)).not.toContainEqual(RESET)
+    expect(h.generateReply).not.toHaveBeenCalled()
+  })
+
+  it('lifts the pause the limit itself caused', async () => {
+    h.state.conv = conv({ ai_autoreply_disabled: true, ai_handoff_summary: 'note' })
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello!' }))
+  })
+
+  it.each([
+    ['staff paused it', { ai_autoreply_disabled: true }],
+    ['the customer asked for a person', { ai_autoreply_disabled: true, ai_handoff_summary: 'note', ai_reply_count: 1 }],
+    ['a person owns the thread', { assigned_agent_id: 'agent-1' }],
+  ])('stays quiet when %s', async (_, over) => {
+    h.state.conv = conv(over)
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates).toEqual([])
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 })

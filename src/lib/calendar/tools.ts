@@ -7,6 +7,8 @@ import { formatSlot, freeSlots, gridSlots, isValidStart, offsetIso, pickSlots, t
 export interface CalendarDeps {
   db: SupabaseClient
   schedule: Schedule
+  /** What the business calls it: "Visita", "Orçamento"... */
+  appointmentName: string
   google: GoogleCalendar
   /** From the contacts table — never from the model. */
   contact: { name: string | null; phone: string }
@@ -33,7 +35,7 @@ const NOTE_HEADER = 'Informado no WhatsApp'
 const noLinks = (text: string) => text.replace(/\S*(:\/\/|www\.)\S*/gi, '').trim()
 
 export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
-  const { db, schedule, google, contact, userId, now = () => new Date() } = deps
+  const { db, schedule, appointmentName, google, contact, userId, now = () => new Date() } = deps
   const end = (start: Date) => new Date(start.getTime() + schedule.durationMin * 60_000)
   const describe = (at: Date) => ({ inicio: offsetIso(at, schedule.timezone), texto: formatSlot(at, schedule.timezone) })
   const taken = 'Esse horário não está mais livre. Consulte list_available_slots de novo.'
@@ -69,7 +71,7 @@ export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
   return [
     defineTool({
       name: 'list_available_slots',
-      description: 'Lista até 6 horários livres para demonstração entre duas datas.',
+      description: 'Lista até 6 horários livres entre duas datas.',
       risk: 'none',
       schema: z.object({ data_inicio: day, data_fim: day }),
       async run({ data_inicio, data_fim }) {
@@ -93,7 +95,7 @@ export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
         empresa: z.string().trim().min(1).max(120).optional(),
         cidade: z.string().trim().min(1).max(120).optional(),
         endereco: z.string().trim().min(1).max(300).optional(),
-        observacoes: z.string().trim().min(1).max(1000).optional().describe('Leads por mês, como atende hoje, o que procura'),
+        observacoes: z.string().trim().min(1).max(1000).optional().describe('O que o cliente procura e outros detalhes úteis'),
       }),
       async run({ nome, email, empresa, cidade, endereco, observacoes }, ctx) {
         const fields = Object.fromEntries(
@@ -118,7 +120,7 @@ export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
     }),
     defineTool({
       name: 'book_appointment',
-      description: 'Marca a demonstração e envia o convite por e-mail. Só use depois de o cliente escolher o horário.',
+      description: 'Marca o horário e envia o convite por e-mail. Só use depois de o cliente escolher o horário.',
       risk: 'medium',
       schema: z.object({
         inicio: instant,
@@ -126,7 +128,7 @@ export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
       }),
       async run({ inicio, sem_email }, ctx) {
         const start = new Date(inicio)
-        // One upcoming demo per contact, so a chat can't fill the calendar.
+        // One upcoming appointment per contact, so a chat can't fill the calendar.
         // ponytail: checked in code; two simultaneous messages can still get
         // two. Lock per contact if that ever shows up.
         const upcoming = await db
@@ -187,7 +189,7 @@ export function createCalendarTools(deps: CalendarDeps): AgentTool[] {
             ...new Set(collected.filter((line) => !line.startsWith('Nome: ')).map(noLinks)),
           ].filter(Boolean)
           const eventId = await google.insertEvent({
-            summary: `Demonstração — ${safeName(person?.name || contact.name) || contact.phone}`,
+            summary: `${appointmentName} — ${safeName(person?.name || contact.name) || contact.phone}`,
             description: ['Agendado pelo assistente no WhatsApp.', '', ...details].join('\n').slice(0, 4000),
             start: start.toISOString(),
             end: end(start).toISOString(),

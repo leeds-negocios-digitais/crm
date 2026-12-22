@@ -4,6 +4,7 @@ const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const range = z.tuple([time, time]).refine(([open, close]) => open < close)
 
 export const calendarSettingsSchema = z.object({
+  appointment_name: z.string().trim().min(1).max(40),
   calendar_id: z.string().trim().min(1).max(254),
   timezone: z.string().refine((tz) => {
     try {

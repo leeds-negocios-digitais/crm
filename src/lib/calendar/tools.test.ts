@@ -39,6 +39,7 @@ function setup(results: Parameters<typeof fakeDb>[0]) {
   const tools = createCalendarTools({
     db: db as unknown as CalendarDeps['db'],
     schedule: DEFAULT_SCHEDULE,
+    appointmentName: 'Visita',
     google,
     contact: { name: 'Ana', phone: '5551999990000' },
     userId: 'user',
@@ -52,7 +53,7 @@ describe('calendar tools', () => {
   it('books with the contact data from the database, not from the model', async () => {
     const { google, run } = setup([{ data: [] }, { data: { name: 'Ana', email: 'ana@x.com' } }, { data: { id: 'ap-1' } }])
     await run('book_appointment', { inicio: start })
-    expect(google.insertEvent.mock.calls[0][0].summary).toContain('Ana')
+    expect(google.insertEvent.mock.calls[0][0].summary).toBe('Visita — Ana')
     expect(google.insertEvent.mock.calls[0][0].description).toContain('5551999990000')
   })
 

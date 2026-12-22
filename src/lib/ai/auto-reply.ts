@@ -93,16 +93,33 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count')
+      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
     if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
     const target = { accountId, userId: configOwnerUserId, conversationId, contactId }
-    const replyCount = conv.ai_reply_count ?? 0
+    let replyCount = conv.ai_reply_count ?? 0
+    // A pause the limit itself caused ends with the limit. One set by
+    // staff, or because the customer asked for a person, stays.
+    const pausedByCap =
+      conv.ai_handoff_summary && replyCount >= config.autoReplyMaxPerConversation
+    if (conv.ai_autoreply_disabled && !pausedByCap) return
+    if (replyCount > 0 && inboundMessageId && (await isNewVisit(db, conversationId, inboundMessageId))) {
+      // The count filter keeps a concurrent run's claim from being erased.
+      const { error: resetErr } = await db
+        .from('conversations')
+        .update({ ai_reply_count: 0, ai_autoreply_disabled: false, ai_handoff_summary: null })
+        .eq('id', conversationId)
+        .eq('ai_reply_count', replyCount)
+        .is('assigned_agent_id', null)
+      if (resetErr) throw resetErr
+      replyCount = 0
+    } else if (conv.ai_autoreply_disabled) {
+      return
+    }
     if (replyCount >= config.autoReplyMaxPerConversation) {
       const messages = await buildConversationContext(db, conversationId)
       await runHandoff({ db, config, messages, replyCount, target })
@@ -252,6 +269,32 @@ export async function dispatchInboundToAiReply(
 /** Models write Markdown; WhatsApp uses single asterisks and has no headings. */
 function toWhatsApp(text: string): string {
   return text.replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/^#{1,6}\s+/gm, '')
+}
+
+const RESET_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** True when nobody wrote in this thread in the 24 h before this message. */
+async function isNewVisit(
+  db: ReturnType<typeof supabaseAdmin>,
+  conversationId: string,
+  inboundMessageId: string,
+): Promise<boolean> {
+  const inbound = await db
+    .from('messages')
+    .select('created_at')
+    .eq('conversation_id', conversationId)
+    .eq('message_id', inboundMessageId)
+    .limit(1)
+  const at = inbound.data?.[0]?.created_at as string | undefined
+  if (!at) return false
+  const recent = await db
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .gte('created_at', new Date(Date.parse(at) - RESET_AFTER_MS).toISOString())
+    .lt('created_at', at)
+    .limit(1)
+  return !recent.error && recent.data?.length === 0
 }
 
 async function hasNewerInbound(

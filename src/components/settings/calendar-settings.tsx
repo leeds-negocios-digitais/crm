@@ -114,6 +114,22 @@ export function CalendarSettings() {
             </p>
           )}
           <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5 sm:col-span-2">
+              <Label htmlFor="cal-name">{t('appointment_name')}</Label>
+              <Input
+                id="cal-name"
+                required
+                maxLength={40}
+                aria-describedby="cal-name-hint"
+                value={form.appointment_name}
+                onChange={(e) =>
+                  setForm({ ...form, appointment_name: e.target.value })
+                }
+              />
+              <p id="cal-name-hint" className="text-muted-foreground text-xs">
+                {t('appointment_name_hint')}
+              </p>
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="cal-id">{t('calendarId')}</Label>
               <Input
