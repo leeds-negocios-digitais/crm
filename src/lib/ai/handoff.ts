@@ -24,20 +24,23 @@ export function buildHandoffSummary(args: {
 }, t: Translate = getT('Handoff')): string {
   const { messages, replyCount } = args
 
-  const lastCustomer = [...messages]
+  const base = t('summary', { count: replyCount })
+  const quote = lastCustomerMessage(messages)
+  return quote ? base + t('lastMessage', { message: quote }) : base
+}
+
+/** The customer's latest message on one short line, or null. */
+export function lastCustomerMessage(messages: ChatMessage[]): string | null {
+  const last = [...messages]
     .reverse()
     .find((m) => m.role === 'user' && m.content.trim())
-
-  const base = t('summary', { count: replyCount })
-
-  if (!lastCustomer) return base
-
-  const quote = truncate(lastCustomer.content.trim(), MAX_QUOTE_LEN)
-  return base + t('lastMessage', { message: quote })
+  return last ? truncate(last.content.trim(), MAX_QUOTE_LEN) : null
 }
 
 function truncate(text: string, max: number): string {
   const collapsed = text.replace(/\s+/g, ' ')
-  if (collapsed.length <= max) return collapsed
-  return `${collapsed.slice(0, max - 1).trimEnd()}…`
+  // By code point: cutting an emoji in half breaks encodeURIComponent.
+  const chars = Array.from(collapsed)
+  if (chars.length <= max) return collapsed
+  return `${chars.slice(0, max - 1).join('').trimEnd()}…`
 }

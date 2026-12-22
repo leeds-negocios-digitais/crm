@@ -88,6 +88,7 @@ export async function proxy(request: NextRequest) {
     '/agents',
     '/notifications',
     '/settings',
+    '/tracking',
   ];
   if (
     !user &&

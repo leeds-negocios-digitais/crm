@@ -135,3 +135,21 @@ describe('POST /api/ai/config stored key reuse', () => {
     expect(h.updates[0]).toMatchObject({ base_url: 'https://1.1.1.1/v1', api_key: 'enc:new-key' })
   })
 })
+
+describe('POST /api/ai/config handoff phone', () => {
+  const base = { provider: 'openai_compatible', model: 'm', base_url: 'https://8.8.8.8/v1' }
+
+  it('stores digits, clears on null and leaves it alone when absent', async () => {
+    await post({ ...base, handoff_phone: '+55 51 99999-0000' })
+    await post({ ...base, handoff_phone: null })
+    await post(base)
+    expect(h.updates[0]).toMatchObject({ handoff_phone: '5551999990000' })
+    expect(h.updates[1]).toMatchObject({ handoff_phone: null })
+    expect(h.updates[2]).not.toHaveProperty('handoff_phone')
+  })
+
+  it('rejects a number without the country code', async () => {
+    expect((await post({ ...base, handoff_phone: '51999990000' })).status).toBe(400)
+    expect(h.updates).toHaveLength(0)
+  })
+})

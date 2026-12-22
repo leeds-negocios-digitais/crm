@@ -18,6 +18,7 @@ const base: AiConfig = {
   autoReplyEnabled: true,
   autoReplyMaxPerConversation: 5,
   handoffAgentId: null,
+  handoffPhone: null,
   embeddingsApiKey: null,
 };
 const tools: ToolSpec[] = [

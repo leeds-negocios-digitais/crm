@@ -4,7 +4,7 @@ import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { buildHandoffSummary } from './handoff'
+import { runHandoff } from './run-handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
 import { generateCalendarReply, loadCalendar } from '@/lib/calendar/agent-reply'
@@ -48,8 +48,10 @@ const MEDIA_REPLY =
  *   - AI off / auto-reply disabled for the account
  *   - a human agent is assigned (they own the thread)
  *   - auto-reply was disabled for this conversation (prior handoff)
- *   - the per-conversation reply cap is reached
  *   - there's nothing to reply to
+ *
+ * Once the per-conversation reply cap is reached, the next inbound hands
+ * the thread to a human instead of being answered.
  *
  * The 24h WhatsApp session window is inherently open here — we're
  * reacting to a customer message that just landed — so no separate
@@ -99,7 +101,13 @@ export async function dispatchInboundToAiReply(
     if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+    const target = { accountId, userId: configOwnerUserId, conversationId, contactId }
+    const replyCount = conv.ai_reply_count ?? 0
+    if (replyCount >= config.autoReplyMaxPerConversation) {
+      const messages = await buildConversationContext(db, conversationId)
+      await runHandoff({ db, config, messages, replyCount, target })
+      return
+    }
 
     if (args.media) {
       // A burst of files gets one answer: only the newest one replies.
@@ -109,14 +117,7 @@ export async function dispatchInboundToAiReply(
         max_replies: config.autoReplyMaxPerConversation,
       })
       if (claimed !== true) return
-      await engineSendText({
-        accountId,
-        userId: configOwnerUserId,
-        conversationId,
-        contactId,
-        text: MEDIA_REPLY,
-        aiGenerated: true,
-      })
+      await engineSendText({ ...target, text: MEDIA_REPLY, aiGenerated: true })
       return
     }
 
@@ -195,30 +196,8 @@ export async function dispatchInboundToAiReply(
     })
 
     if (handoff || !text) {
-      // The model can't (or shouldn't) answer — stop auto-replying on
-      // this thread and hand it to a human. We (a) pause the bot here
-      // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
-      // and (c) leave a short internal note so whoever picks it up has
-      // context. Assigning fires the `on_conversation_assigned` trigger,
-      // which notifies the agent.
-      const summary = buildHandoffSummary({
-        messages,
-        replyCount: conv.ai_reply_count ?? 0,
-      })
-      await db
-        .from('conversations')
-        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
-        .eq('id', conversationId)
-      // Only set the assignee when a target is configured AND the thread
-      // isn't already owned — never stomp an existing human assignment.
-      if (config.handoffAgentId) {
-        await db
-          .from('conversations')
-          .update({ assigned_agent_id: config.handoffAgentId })
-          .eq('id', conversationId)
-          .is('assigned_agent_id', null)
-      }
+      // The model can't (or shouldn't) answer.
+      await runHandoff({ db, config, messages, replyCount, target })
       return
     }
 
@@ -251,7 +230,6 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    const target = { accountId, userId: configOwnerUserId, conversationId, contactId }
     const body = toWhatsApp(text)
     // 1024 is Meta's limit for the body of an interactive message.
     if (slots?.length && body.length <= 1024) {

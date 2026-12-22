@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
     claim: true as boolean,
+    paused: [] as { assigned_agent_id: string | null }[],
     updatePayload: null as Record<string, unknown> | null,
     updates: [] as { payload: Record<string, unknown>; isNull: string[] }[],
     rpcCalls: [] as { name: string; args: unknown }[],
@@ -76,6 +77,11 @@ vi.mock('./admin-client', () => ({
               record.isNull.push(column)
               return result
             },
+            // runHandoff's one-time pause: .eq().eq().select()
+            eq: () => ({
+              select: () =>
+                Promise.resolve({ data: h.state.paused, error: null }),
+            }),
           })
           return { eq: () => filter }
         },
@@ -109,6 +115,7 @@ function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
     autoReplyEnabled: true,
     autoReplyMaxPerConversation: 3,
     handoffAgentId: null,
+    handoffPhone: null,
     embeddingsApiKey: null,
     ...overrides,
   }
@@ -122,6 +129,7 @@ beforeEach(() => {
   }
   h.state.autoResponders = []
   h.state.claim = true
+  h.state.paused = [{ assigned_agent_id: null }]
   h.state.updatePayload = null
   h.state.updates = []
   h.state.rpcCalls = []
@@ -231,14 +239,20 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
-  it('skips when the per-conversation cap is reached', async () => {
+  it('hands off without answering when the per-conversation cap is reached', async () => {
     h.state.conv = {
       assigned_agent_id: null,
       ai_autoreply_disabled: false,
       ai_reply_count: 3,
     }
+    h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
     await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).not.toHaveBeenCalled()
     expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.state.updatePayload).toMatchObject({
+      ai_autoreply_disabled: true,
+      assigned_agent_id: 'agent-7',
+    })
   })
 
   it('skips when there is nothing to reply to', async () => {
@@ -348,6 +362,54 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+
+  describe('with a handoff WhatsApp', () => {
+    beforeEach(() => {
+      h.loadAiConfig.mockResolvedValue(aiConfig({ handoffPhone: '5551999990000' }))
+      h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    })
+
+    it('sends the customer the link when the model hands off', async () => {
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).toHaveBeenCalledTimes(1)
+      const { text, conversationId } = h.engineSendText.mock.calls[0][0]
+      expect(conversationId).toBe('conv-1')
+      const link = new URL(text.match(/https:\S+/)[0])
+      expect(link.pathname).toBe('/5551999990000')
+      expect(link.searchParams.get('text')).toContain('“hi”')
+    })
+
+    it('sends the link when the cap is reached', async () => {
+      h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: false, ai_reply_count: 3 }
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.generateReply).not.toHaveBeenCalled()
+      expect(h.engineSendText.mock.calls[0][0].text).toContain('https://wa.me/5551999990000')
+    })
+
+    it('sends it only once when two messages race', async () => {
+      h.state.paused = []
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+
+    it('survives an emoji at the cut of a long message', async () => {
+      h.buildConversationContext.mockResolvedValue([{ role: 'user', content: '🙂'.repeat(300) }])
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    })
+
+    it('un-pauses when the link cannot be sent, so the next message retries', async () => {
+      h.engineSendText.mockRejectedValueOnce(new Error('Meta down'))
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.state.updates.at(-1)?.payload).toEqual({ ai_autoreply_disabled: false })
+    })
+
+    it('does not send the customer away from a human who took over', async () => {
+      h.state.paused = [{ assigned_agent_id: 'agent-9' }]
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
   })
 })
 

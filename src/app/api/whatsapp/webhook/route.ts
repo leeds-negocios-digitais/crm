@@ -16,6 +16,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import { captureReferralSource } from '@/lib/contacts/referral-source'
+import { matchTrackingClick, stripCode } from '@/lib/tracking/tracking'
 import {
   verifyMetaWebhookSignature,
   verifyTokenMatches,
@@ -645,6 +646,12 @@ async function processMessage(
     )
   }
 
+  await matchTrackingClick(supabaseAdmin(), {
+    accountId,
+    contactId: contactRecord.id,
+    text: message.text?.body,
+  })
+
   // Find or create conversation
   const convResult = await findOrCreateConversation(
     accountId,
@@ -1084,7 +1091,7 @@ async function parseMessageContent(
 
   switch (message.type) {
     case 'text':
-      return { ...empty, contentText: message.text?.body || null }
+      return { ...empty, contentText: stripCode(message.text?.body ?? '') || null }
 
     case 'image':
       if (message.image?.id) {
