@@ -9,6 +9,7 @@ function fakeDb(rows: unknown[]): SupabaseClient {
     from: () => chain,
     select: () => chain,
     eq: () => chain,
+    in: () => chain,
     order: () => chain,
     limit: () => Promise.resolve({ data: rows, error: null }),
   }
@@ -49,5 +50,21 @@ describe('buildConversationContext', () => {
       'conv-1',
     )
     expect(out).toEqual([{ role: 'user', content: 'real' }])
+  })
+})
+
+describe('buildConversationContext — interactive', () => {
+  it('shows the model the offered rows and the tapped start time', async () => {
+    const out = await buildConversationContext(
+      fakeDb([
+        { sender_type: 'customer', content_type: 'interactive', content_text: 'Sex 18/12 às 10:00', interactive_reply_id: 'slot:2026-12-18T10:00:00-03:00' },
+        { sender_type: 'bot', content_type: 'interactive', content_text: 'Escolha:', interactive_payload: { kind: 'list', sections: [{ rows: [{ title: 'Sex 18/12 às 10:00' }] }] } },
+      ]),
+      'conv-1',
+    )
+    expect(out).toEqual([
+      { role: 'assistant', content: 'Escolha:\n- Sex 18/12 às 10:00' },
+      { role: 'user', content: 'Sex 18/12 às 10:00 (inicio: 2026-12-18T10:00:00-03:00)' },
+    ])
   })
 })

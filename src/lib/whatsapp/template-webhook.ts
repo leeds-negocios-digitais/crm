@@ -296,7 +296,7 @@ interface StubParams {
  */
 async function createStubForUnknownTemplate(p: StubParams): Promise<void> {
   const { kind, metaTemplateId, name, wabaId, supabase } = p
-  const where = `meta_template_id ${metaTemplateId} (${name ?? 'unnamed'}), WABA ${wabaId ?? 'unknown'}`
+  const where = `meta_template_id ${metaTemplateId} ("${name ?? 'unnamed'}"), WABA ${wabaId ?? 'unknown'}`
 
   if (!wabaId) {
     console.warn(

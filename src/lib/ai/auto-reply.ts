@@ -2,16 +2,21 @@ import { supabaseAdmin } from './admin-client'
 import { loadAiConfig } from './config'
 import { buildConversationContext } from './context'
 import { retrieveKnowledge } from './knowledge'
+import { filesPrompt, loadAiFiles, takeFiles } from './files'
 import { generateReply } from './generate'
 import { buildSystemPrompt } from './defaults'
-import { buildHandoffSummary } from './handoff'
+import { runHandoff } from './run-handoff'
 import { logAiUsage } from './usage'
 import { latestUserMessage } from './query'
+import { generateCalendarReply, loadCalendar } from '@/lib/calendar/agent-reply'
 import {
+  engineSendInteractiveList,
+  engineSendMedia,
   engineSendText,
   loadAccountMetaCredentials,
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
+import { SLOT_REPLY_PREFIX, slotTitle } from '@/lib/calendar/slots'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
 interface DispatchArgs {
@@ -26,7 +31,12 @@ interface DispatchArgs {
    *  a typing indicator (which also marks it read) is shown while the
    *  reply is generated. Optional so older callers keep working. */
   inboundMessageId?: string
+  /** The inbound is a file the model can't read (audio, image, video, …). */
+  media?: boolean
 }
+
+const MEDIA_REPLY =
+  'Recebi aqui, obrigado! 🙂\n\nAinda não consigo ouvir áudios nem abrir imagens, vídeos ou arquivos. Você pode me escrever em texto?'
 
 /**
  * AI auto-reply for a freshly-arrived inbound message.
@@ -40,8 +50,10 @@ interface DispatchArgs {
  *   - AI off / auto-reply disabled for the account
  *   - a human agent is assigned (they own the thread)
  *   - auto-reply was disabled for this conversation (prior handoff)
- *   - the per-conversation reply cap is reached
  *   - there's nothing to reply to
+ *
+ * Once the per-conversation reply cap is reached, the next inbound hands
+ * the thread to a human instead of being answered.
  *
  * The 24h WhatsApp session window is inherently open here — we're
  * reacting to a customer message that just landed — so no separate
@@ -83,15 +95,50 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count')
+      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ai_handoff_summary')
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
     if (conv.assigned_agent_id) return // a human owns this thread
-    if (conv.ai_autoreply_disabled) return // handed off / turned off here
     // Cheap early-out; the authoritative cap check is the atomic claim
     // below (this read can race a concurrent inbound).
-    if (conv.ai_reply_count >= config.autoReplyMaxPerConversation) return
+    const target = { accountId, userId: configOwnerUserId, conversationId, contactId }
+    let replyCount = conv.ai_reply_count ?? 0
+    // A pause the limit itself caused ends with the limit. One set by
+    // staff, or because the customer asked for a person, stays.
+    const pausedByCap =
+      conv.ai_handoff_summary && replyCount >= config.autoReplyMaxPerConversation
+    if (conv.ai_autoreply_disabled && !pausedByCap) return
+    if (replyCount > 0 && inboundMessageId && (await isNewVisit(db, conversationId, inboundMessageId))) {
+      // The count filter keeps a concurrent run's claim from being erased.
+      const { error: resetErr } = await db
+        .from('conversations')
+        .update({ ai_reply_count: 0, ai_autoreply_disabled: false, ai_handoff_summary: null })
+        .eq('id', conversationId)
+        .eq('ai_reply_count', replyCount)
+        .is('assigned_agent_id', null)
+      if (resetErr) throw resetErr
+      replyCount = 0
+    } else if (conv.ai_autoreply_disabled) {
+      return
+    }
+    if (replyCount >= config.autoReplyMaxPerConversation) {
+      const messages = await buildConversationContext(db, conversationId)
+      await runHandoff({ db, config, messages, replyCount, target })
+      return
+    }
+
+    if (args.media) {
+      // A burst of files gets one answer: only the newest one replies.
+      if (inboundMessageId && (await hasNewerInbound(db, conversationId, inboundMessageId))) return
+      const { data: claimed } = await db.rpc('claim_ai_reply_slot', {
+        conversation_id: conversationId,
+        max_replies: config.autoReplyMaxPerConversation,
+      })
+      if (claimed !== true) return
+      await engineSendText({ ...target, text: MEDIA_REPLY, aiGenerated: true })
+      return
+    }
 
     const messages = await buildConversationContext(db, conversationId)
     if (messages.length === 0) return
@@ -130,17 +177,31 @@ export async function dispatchInboundToAiReply(
       latestUserMessage(messages),
     )
 
-    const systemPrompt = buildSystemPrompt({
-      userPrompt: config.systemPrompt,
-      mode: 'auto_reply',
-      knowledge,
-    })
+    const available = await loadAiFiles(db, accountId, conversationId)
+    const systemPrompt = [
+      buildSystemPrompt({ userPrompt: config.systemPrompt, mode: 'auto_reply', knowledge }),
+      filesPrompt(available),
+    ]
+      .filter(Boolean)
+      .join('\n\n')
 
-    const { text, handoff, usage } = await generateReply({
-      config,
-      systemPrompt,
-      messages,
-    })
+    // With a connected calendar the reply runs as an agent with tools;
+    // otherwise it stays the plain text generation.
+    const calendar = await loadCalendar(db, accountId)
+    const { text: raw, handoff, usage, slots } = calendar
+      ? await generateCalendarReply({
+          db,
+          calendar,
+          config,
+          systemPrompt,
+          messages,
+          accountId,
+          conversationId,
+          contactId,
+          userId: configOwnerUserId,
+        })
+      : await generateReply({ config, systemPrompt, messages })
+    const { text, files } = takeFiles(raw, available)
 
     // Record token spend on the account's BYO key. Fire-and-forget so it
     // never adds latency to the customer-facing send: `logAiUsage`
@@ -156,31 +217,9 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
-    if (handoff || !text) {
-      // The model can't (or shouldn't) answer — stop auto-replying on
-      // this thread and hand it to a human. We (a) pause the bot here
-      // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
-      // and (c) leave a short internal note so whoever picks it up has
-      // context. Assigning fires the `on_conversation_assigned` trigger,
-      // which notifies the agent.
-      const summary = buildHandoffSummary({
-        messages,
-        replyCount: conv.ai_reply_count ?? 0,
-      })
-      await db
-        .from('conversations')
-        .update({ ai_autoreply_disabled: true, ai_handoff_summary: summary })
-        .eq('id', conversationId)
-      // Only set the assignee when a target is configured AND the thread
-      // isn't already owned — never stomp an existing human assignment.
-      if (config.handoffAgentId) {
-        await db
-          .from('conversations')
-          .update({ assigned_agent_id: config.handoffAgentId })
-          .eq('id', conversationId)
-          .is('assigned_agent_id', null)
-      }
+    if (handoff || (!text && files.length === 0)) {
+      // The model can't (or shouldn't) answer.
+      await runHandoff({ db, config, messages, replyCount, target })
       return
     }
 
@@ -213,17 +252,71 @@ export async function dispatchInboundToAiReply(
     }
     if (claimed !== true) return
 
-    await engineSendText({
-      accountId,
-      userId: configOwnerUserId,
-      conversationId,
-      contactId,
-      text,
-      aiGenerated: true,
-    })
+    const body = toWhatsApp(text)
+    // 1024 is Meta's limit for the body of an interactive message.
+    if (slots?.length && body.length <= 1024) {
+      const rows = slots.slice(0, 10).map((s) => ({ id: `${SLOT_REPLY_PREFIX}${s.inicio}`, title: slotTitle(s.inicio) }))
+      try {
+        await engineSendInteractiveList({ ...target, bodyText: body, buttonLabel: 'Ver horários', sections: [{ rows }] })
+      } catch (err) {
+        console.error('[ai auto-reply] slot list failed, sending text:', err)
+        const times = rows.map((r) => `• ${r.title}`).join('\n')
+        await engineSendText({ ...target, text: `${body}\n\n${times}`, aiGenerated: true })
+      }
+    } else if (body) {
+      await engineSendText({ ...target, text: body, aiGenerated: true })
+    }
+
+    try {
+      for (const file of files) {
+        await engineSendMedia({
+          ...target,
+          kind: 'document',
+          link: file.url,
+          caption: file.name,
+          filename: file.filename,
+          aiGenerated: true,
+        })
+      }
+    } catch (err) {
+      // The text already announced the file, so a person has to follow up.
+      console.error('[ai auto-reply] file send failed:', err)
+      await runHandoff({ db, config, messages, replyCount, target })
+    }
   } catch (err) {
     console.error('[ai auto-reply] dispatch failed:', err)
   }
+}
+
+/** Models write Markdown; WhatsApp uses single asterisks and has no headings. */
+function toWhatsApp(text: string): string {
+  return text.replace(/\*\*(.+?)\*\*/g, '*$1*').replace(/^#{1,6}\s+/gm, '')
+}
+
+const RESET_AFTER_MS = 24 * 60 * 60 * 1000
+
+/** True when nobody wrote in this thread in the 24 h before this message. */
+async function isNewVisit(
+  db: ReturnType<typeof supabaseAdmin>,
+  conversationId: string,
+  inboundMessageId: string,
+): Promise<boolean> {
+  const inbound = await db
+    .from('messages')
+    .select('created_at')
+    .eq('conversation_id', conversationId)
+    .eq('message_id', inboundMessageId)
+    .limit(1)
+  const at = inbound.data?.[0]?.created_at as string | undefined
+  if (!at) return false
+  const recent = await db
+    .from('messages')
+    .select('id')
+    .eq('conversation_id', conversationId)
+    .gte('created_at', new Date(Date.parse(at) - RESET_AFTER_MS).toISOString())
+    .lt('created_at', at)
+    .limit(1)
+  return !recent.error && recent.data?.length === 0
 }
 
 async function hasNewerInbound(

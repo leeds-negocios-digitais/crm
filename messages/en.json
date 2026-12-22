@@ -25,6 +25,7 @@
     "contacts": "Contacts",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
+    "tracking": "Tracking",
     "automations": "Automations",
     "flows": "Flows",
     "aiAgents": "AI Agents",
@@ -910,6 +911,40 @@
       "lostThisMonthTooltip": "Deals marked as Lost since the first day of the current month.",
       "howCalculated": "How {label} is calculated"
     }
+  },
+  "Tracking": {
+    "title": "Tracking",
+    "description": "Which ads and links your WhatsApp conversations came from.",
+    "period": "Period",
+    "days": "Last {count} days",
+    "loadFailed": "Could not load tracking.",
+    "campaigns": "Campaigns",
+    "empty": "No clicks or ads recorded in this period.",
+    "source": "Source",
+    "campaign": "Campaign",
+    "clicks": "Clicks",
+    "conversations": "Conversations",
+    "demos": "Appointments",
+    "clicksNote": "Meta ads that open WhatsApp directly report only conversations to the CRM, not clicks.",
+    "leads": "Recent contacts",
+    "contact": "Contact",
+    "date": "Date",
+    "links": "Tracking links",
+    "name": "Link name",
+    "namePlaceholder": "Google Ads - Real estate",
+    "phone": "Receiving WhatsApp (with + and country code)",
+    "message": "Prefilled message",
+    "messageDefault": "Hi! I'd like to know more.",
+    "messageNote": "A short code is added to the end of the message. If the person deletes it, the conversation isn't tied to the ad.",
+    "create": "Create link",
+    "created": "Link created",
+    "createFailed": "Could not create the link. Check the number.",
+    "copy": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "direct": "Direct link",
+    "siteTitle": "Use on your site",
+    "siteHelp": "Put the tracking link on your page's WhatsApp button and this code before '</body>'. It passes the ad's campaign on to the link."
   },
   "Broadcasts": {
     "page": {
@@ -2019,7 +2054,8 @@
       "deals": "Deals & currency",
       "inbox": "Inbox",
       "members": "Team members",
-      "api": "API keys"
+      "api": "API keys",
+      "calendar": "Google Calendar"
     },
     "groups": {
       "account": "Account",
@@ -2236,10 +2272,12 @@
       "autoReply": "Auto-reply to inbound messages",
       "autoReplyDesc": "The bot answers new inbound messages automatically (only when no flow handles them and no agent is assigned). Hands off to a human when it can’t help.",
       "maxAutoReplies": "Max auto-replies per conversation",
-      "maxAutoRepliesDesc": "After this many bot replies in one thread, the bot goes quiet.",
+      "maxAutoRepliesDesc": "After this many bot replies in one thread, the bot goes quiet. The limit restarts after 24 hours without messages in the conversation.",
       "handoffTo": "Hand off to",
       "handoffToDesc": "When the bot can’t help — or hits the reply cap — it pauses and routes the chat here, with a short note on what happened.",
       "handoffQueue": "Unassigned queue (any agent can pick it up)",
+      "handoffPhone": "Redirect the customer to another WhatsApp",
+      "handoffPhoneDesc": "Optional. On handoff, the bot sends the customer a link to continue the chat on this number. Use the international format, with + and country code. The customer will see the number. The history up to that point stays in the CRM.",
       "remove": "Remove",
       "save": "Save",
       "missingModel": "Enter a model name.",
@@ -2252,6 +2290,27 @@
       "baseUrl": "Base URL",
       "baseUrlHint": "Base URL for the OpenAI-compatible API, for example https://api.groq.com/openai/v1. /chat/completions is added automatically unless you include that path yourself.",
       "missingBaseUrl": "Enter the Base URL for the OpenAI-compatible API."
+    },
+    "aiFiles": {
+      "title": "Files the bot can send",
+      "description": "The bot sends these files when the customer asks or when they answer the question. It only sends what is on this list.",
+      "empty": "No files yet.",
+      "add": "Add file",
+      "file": "File",
+      "fileHint": "PDF, Word, Excel, PowerPoint or text, up to 16 MB. PDF works best. Any customer who talks to the bot can receive the file.",
+      "name": "Name",
+      "namePlaceholder": "e.g. Service portfolio",
+      "when": "What it is and when to send it",
+      "whenPlaceholder": "e.g. Photos and details of our services. Send when asked what we do.",
+      "save": "Save file",
+      "cancel": "Cancel",
+      "remove": "Remove {name}",
+      "removeConfirm": "The bot will stop sending this file. Remove it?",
+      "saved": "File added.",
+      "loadFailed": "Could not load the files.",
+      "saveFailed": "Could not save the file.",
+      "removeFailed": "Could not remove the file.",
+      "tooLarge": "The file is over 16 MB."
     },
     "aiKnowledge": {
       "loadFailed": "Failed to load knowledge base",
@@ -2303,6 +2362,38 @@
       "textPlaceholder": "The message text to insert",
       "cancel": "Cancel",
       "save": "Save"
+    },
+    "calendar": {
+      "title": "Google Calendar",
+      "description": "The bot checks free times, books, reschedules and cancels on this calendar.",
+      "notConnected": "No Google account connected.",
+      "connect": "Connect Google",
+      "reconnect": "Reconnect",
+      "disconnect": "Disconnect",
+      "disconnected": "Google disconnected.",
+      "save": "Save",
+      "saved": "Settings saved.",
+      "saveFailed": "Could not save. Check the fields.",
+      "loadFailed": "Could not load. Only admins have access.",
+      "broken": "Google refused access. Reconnect the account.",
+      "appointment_name": "Appointment name",
+      "appointment_name_hint": "Shown in the invite and in the bot's messages. Examples: Visit, Quote, Demo.",
+      "calendarId": "Calendar ID",
+      "timezone": "Time zone",
+      "duration_min": "Duration (minutes)",
+      "buffer_min": "Gap between appointments (minutes)",
+      "min_notice_min": "Minimum notice (minutes)",
+      "max_days": "Booking window (days)",
+      "weekdays": "Working days",
+      "hours": "Working hours",
+      "opens": "Opens",
+      "closes": "Closes",
+      "result": {
+        "connected": "Google account connected.",
+        "failed": "Connection failed. Try again.",
+        "scopes": "Tick every calendar permission on Google's screen.",
+        "unconfigured": "Google integration is not configured on the server yet."
+      }
     }
   },
   "SignupPage": {
@@ -2502,6 +2593,9 @@
     "daysAgo": "{count, plural, =1 {# day ago} other {# days ago}}"
   },
   "Handoff": {
+    "redirect": "I’ll pass you to someone on our team to continue 🙂\n\nJust tap the link to talk to them on WhatsApp:\n{link}",
+    "redirectOpening": "Hi! I was chatting with the virtual assistant and would like to continue with you.",
+    "redirectLast": " My last message was: “{message}”",
     "summary": "🤖 AI agent handed off {count, plural, =0 {without replying} =1 {after # reply} other {after # replies}}.",
     "lastMessage": " Last customer message: “{message}”"
   },
@@ -2899,6 +2993,7 @@
       "baseUrlRequired": "base_url is required for openai_compatible",
       "baseUrlInvalid": "base_url must be a valid http(s) URL",
       "modelRequired": "model is required",
+      "handoffPhoneInvalid": "The redirect WhatsApp must be in international format, such as +55 51 99999-0000",
       "handoffNotMember": "handoff_agent_id must be a member of this account",
       "storedKeyReenter": "Stored API key could not be decrypted — re-enter your key.",
       "apiKeyRequired": "api_key is required",

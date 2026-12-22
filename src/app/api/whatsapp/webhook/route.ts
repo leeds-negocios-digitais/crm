@@ -16,6 +16,7 @@ import { findExistingContact, isUniqueViolation } from '@/lib/contacts/dedupe'
 import { reopenClosedConversation } from '@/lib/conversations/reopen'
 import { claimFirstInboundMessage } from '@/lib/conversations/first-inbound'
 import { captureReferralSource } from '@/lib/contacts/referral-source'
+import { matchTrackingClick, stripCode } from '@/lib/tracking/tracking'
 import {
   verifyMetaWebhookSignature,
   verifyTokenMatches,
@@ -24,6 +25,7 @@ import { readCappedBody } from '@/lib/whatsapp/webhook-body'
 import { resumeAwaitingReply, runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
+import { SLOT_REPLY_PREFIX } from '@/lib/calendar/slots'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
 import {
   applyBroadcastRecipientStatus,
@@ -644,6 +646,12 @@ async function processMessage(
     )
   }
 
+  await matchTrackingClick(supabaseAdmin(), {
+    accountId,
+    contactId: contactRecord.id,
+    text: message.text?.body,
+  })
+
   // Find or create conversation
   const convResult = await findOrCreateConversation(
     accountId,
@@ -943,12 +951,16 @@ async function processMessage(
     }).catch((err) => console.error('[automations] dispatch failed:', err))
   }
 
-  // AI auto-reply. Runs only for plain-text inbound the deterministic
+  // AI auto-reply. Runs for text (and slot-list taps) the deterministic
   // flow runner did NOT consume (flows win over the LLM), and only when
   // the account has enabled it. Awaited inside `after()` (same reason as
   // the webhook dispatch below); `dispatchInboundToAiReply` owns its
   // eligibility gates + try/catch and never throws.
-  if (!contentConsumed && !interactiveReplyId && inboundText.trim()) {
+  // Taps are for flows and automations, except on the bot's own time list.
+  const aiTap = !interactiveReplyId || interactiveReplyId.startsWith(SLOT_REPLY_PREFIX)
+  // Files get a fixed "please write" answer, caption or not.
+  const media = ['audio', 'image', 'video', 'document', 'sticker'].includes(message.type)
+  if (!contentConsumed && aiTap && (media || inboundText.trim())) {
     await dispatchInboundToAiReply({
       accountId,
       conversationId: conversation.id,
@@ -957,6 +969,7 @@ async function processMessage(
       // Lets the bot show "typing…" (and mark the message read) while
       // the reply is generated.
       inboundMessageId: message.id,
+      media,
     })
   }
 
@@ -1078,7 +1091,7 @@ async function parseMessageContent(
 
   switch (message.type) {
     case 'text':
-      return { ...empty, contentText: message.text?.body || null }
+      return { ...empty, contentText: stripCode(message.text?.body ?? '') || null }
 
     case 'image':
       if (message.image?.id) {

@@ -27,6 +27,8 @@ export interface AiConfig {
    *  agent's `auth.users.id`, or null to leave it unassigned (drop into
    *  the shared queue). */
   handoffAgentId: string | null
+  /** WhatsApp number (digits) the customer is sent to on handoff. */
+  handoffPhone: string | null
   /** Optional OpenAI-compatible key for embeddings. When set, the
    *  knowledge base is embedded and semantic retrieval turns on; when
    *  null, retrieval falls back to lexical full-text search. */
@@ -64,6 +66,8 @@ export interface GenerateResult {
   handoff: boolean
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
+  /** Offered times, to send as a selectable list. */
+  slots?: { inicio: string; texto: string }[]
 }
 
 /**

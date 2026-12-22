@@ -25,6 +25,7 @@
     "contacts": "Contactos",
     "pipelines": "Pipelines",
     "broadcasts": "Difusiones",
+    "tracking": "Seguimiento",
     "automations": "Automatizaciones",
     "flows": "Flujos",
     "aiAgents": "Agentes de IA",
@@ -910,6 +911,40 @@
       "lostThisMonthTooltip": "Negocios marcados como perdidos desde el primer día del mes actual.",
       "howCalculated": "Cómo se calcula {label}"
     }
+  },
+  "Tracking": {
+    "title": "Seguimiento",
+    "description": "De qué anuncios y enlaces vinieron las conversaciones de WhatsApp.",
+    "period": "Período",
+    "days": "Últimos {count} días",
+    "loadFailed": "No se pudo cargar el seguimiento.",
+    "campaigns": "Campañas",
+    "empty": "No hay clics ni anuncios registrados en este período.",
+    "source": "Origen",
+    "campaign": "Campaña",
+    "clicks": "Clics",
+    "conversations": "Conversaciones",
+    "demos": "Citas",
+    "clicksNote": "Los anuncios de Meta que abren WhatsApp directamente solo informan conversaciones al CRM, no clics.",
+    "leads": "Contactos recientes",
+    "contact": "Contacto",
+    "date": "Fecha",
+    "links": "Enlaces rastreables",
+    "name": "Nombre del enlace",
+    "namePlaceholder": "Google Ads - Inmobiliarias",
+    "phone": "WhatsApp que recibe (con + y código de país)",
+    "message": "Mensaje predefinido",
+    "messageDefault": "¡Hola! Quiero saber más.",
+    "messageNote": "Se agrega un código corto al final del mensaje. Si la persona lo borra, la conversación no se vincula al anuncio.",
+    "create": "Crear enlace",
+    "created": "Enlace creado",
+    "createFailed": "No se pudo crear el enlace. Revisa el número.",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "copyFailed": "No se pudo copiar",
+    "direct": "Enlace directo",
+    "siteTitle": "Usar en tu sitio",
+    "siteHelp": "Pon el enlace rastreable en el botón de WhatsApp de la página y este código antes de '</body>'. Transmite la campaña del anuncio al enlace."
   },
   "Broadcasts": {
     "page": {
@@ -2019,7 +2054,8 @@
       "deals": "Negocios y moneda",
       "inbox": "Bandeja de entrada",
       "members": "Miembros del equipo",
-      "api": "Claves de API"
+      "api": "Claves de API",
+      "calendar": "Google Calendar"
     },
     "groups": {
       "account": "Cuenta",
@@ -2236,10 +2272,12 @@
       "autoReply": "Responder automáticamente a mensajes entrantes",
       "autoReplyDesc": "El bot responde automáticamente a los nuevos mensajes entrantes (solo cuando ningún flujo los atiende y no hay agente asignado). Deriva a una persona cuando no puede ayudar.",
       "maxAutoReplies": "Máximo de respuestas automáticas por conversación",
-      "maxAutoRepliesDesc": "Después de esta cantidad de respuestas del bot en un mismo hilo, el bot guarda silencio.",
+      "maxAutoRepliesDesc": "Después de esta cantidad de respuestas del bot en un mismo hilo, el bot guarda silencio. El límite se reinicia tras 24 horas sin mensajes en la conversación.",
       "handoffTo": "Derivar a",
       "handoffToDesc": "Cuando el bot no puede ayudar, o alcanza el límite de respuestas, se pausa y dirige el chat aquí, con una breve nota de lo que pasó.",
       "handoffQueue": "Cola sin asignar (cualquier agente puede tomarlo)",
+      "handoffPhone": "Redirigir al cliente a otro WhatsApp",
+      "handoffPhoneDesc": "Opcional. Al transferir, el bot envía al cliente un enlace para continuar la conversación en este número. Usa el formato internacional, con + y código de país. El cliente verá el número. El historial hasta ese momento queda guardado en el CRM.",
       "remove": "Quitar",
       "save": "Guardar",
       "missingModel": "Ingresa el nombre de un modelo.",
@@ -2252,6 +2290,27 @@
       "baseUrl": "URL base",
       "baseUrlHint": "URL base de la API compatible con OpenAI, por ejemplo https://api.groq.com/openai/v1. /chat/completions se añade automáticamente, salvo que incluyas esa ruta.",
       "missingBaseUrl": "Introduce la URL base de la API compatible con OpenAI."
+    },
+    "aiFiles": {
+      "title": "Archivos que el bot puede enviar",
+      "description": "El bot envía estos archivos cuando el cliente los pide o cuando responden a su duda. Solo envía lo que está en esta lista.",
+      "empty": "Aún no hay archivos.",
+      "add": "Añadir archivo",
+      "file": "Archivo",
+      "fileHint": "PDF, Word, Excel, PowerPoint o texto, hasta 16 MB. Mejor en PDF. Cualquier cliente que hable con el bot puede recibir el archivo.",
+      "name": "Nombre",
+      "namePlaceholder": "ej.: Portafolio de servicios",
+      "when": "Qué es y cuándo enviarlo",
+      "whenPlaceholder": "ej.: Fotos y descripción de nuestros servicios. Enviar cuando pregunten qué hacemos.",
+      "save": "Guardar archivo",
+      "cancel": "Cancelar",
+      "remove": "Eliminar {name}",
+      "removeConfirm": "El bot dejará de enviar este archivo. ¿Eliminarlo?",
+      "saved": "Archivo añadido.",
+      "loadFailed": "No se pudieron cargar los archivos.",
+      "saveFailed": "No se pudo guardar el archivo.",
+      "removeFailed": "No se pudo eliminar el archivo.",
+      "tooLarge": "El archivo supera los 16 MB."
     },
     "aiKnowledge": {
       "loadFailed": "Error al cargar la base de conocimiento",
@@ -2303,6 +2362,38 @@
       "textPlaceholder": "El texto del mensaje que se insertará",
       "cancel": "Cancelar",
       "save": "Guardar"
+    },
+    "calendar": {
+      "title": "Google Calendar",
+      "description": "El bot consulta horarios libres, agenda, reprograma y cancela en este calendario.",
+      "notConnected": "Ninguna cuenta de Google conectada.",
+      "connect": "Conectar Google",
+      "reconnect": "Reconectar",
+      "disconnect": "Desconectar",
+      "disconnected": "Google desconectado.",
+      "save": "Guardar",
+      "saved": "Configuración guardada.",
+      "saveFailed": "No se pudo guardar. Revise los campos.",
+      "loadFailed": "No se pudo cargar. Solo los administradores tienen acceso.",
+      "broken": "Google rechazó el acceso. Reconecte la cuenta.",
+      "appointment_name": "Nombre de la cita",
+      "appointment_name_hint": "Aparece en la invitación y en los mensajes del bot. Ejemplos: Visita, Presupuesto, Demostración.",
+      "calendarId": "ID del calendario",
+      "timezone": "Zona horaria",
+      "duration_min": "Duración (minutos)",
+      "buffer_min": "Intervalo entre citas (minutos)",
+      "min_notice_min": "Antelación mínima (minutos)",
+      "max_days": "Antelación máxima (días)",
+      "weekdays": "Días de atención",
+      "hours": "Horario de atención",
+      "opens": "Inicio",
+      "closes": "Fin",
+      "result": {
+        "connected": "Cuenta de Google conectada.",
+        "failed": "La conexión falló. Inténtelo de nuevo.",
+        "scopes": "Marque todos los permisos de calendario en la pantalla de Google.",
+        "unconfigured": "La integración con Google aún no está configurada en el servidor."
+      }
     }
   },
   "SignupPage": {
@@ -2502,6 +2593,9 @@
     "daysAgo": "{count, plural, =1 {hace # día} other {hace # días}}"
   },
   "Handoff": {
+    "redirect": "Te paso con una persona de nuestro equipo para continuar 🙂\n\nSolo toca el enlace para hablar con ella por WhatsApp:\n{link}",
+    "redirectOpening": "¡Hola! Estaba conversando con el asistente virtual y quiero continuar contigo.",
+    "redirectLast": " Mi último mensaje fue: “{message}”",
     "summary": "🤖 El agente de IA transfirió la conversación {count, plural, =0 {sin responder} =1 {después de # respuesta} other {después de # respuestas}}.",
     "lastMessage": " Último mensaje del cliente: “{message}”"
   },
@@ -2899,6 +2993,7 @@
       "baseUrlRequired": "base_url es obligatorio para openai_compatible",
       "baseUrlInvalid": "base_url debe ser una URL http(s) válida",
       "modelRequired": "El modelo es obligatorio",
+      "handoffPhoneInvalid": "El WhatsApp de redirección debe estar en formato internacional, como +55 51 99999-0000",
       "handoffNotMember": "El agente de transferencia (handoff_agent_id) debe ser miembro de esta cuenta",
       "storedKeyReenter": "No se pudo descifrar la clave de API guardada; vuelve a ingresar tu clave.",
       "apiKeyRequired": "La clave de API es obligatoria",

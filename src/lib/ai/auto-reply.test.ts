@@ -8,25 +8,36 @@ const h = vi.hoisted(() => ({
   retrieveKnowledge: vi.fn(),
   generateReply: vi.fn(),
   engineSendText: vi.fn(),
+  engineSendMedia: vi.fn(),
+  loadAiFiles: vi.fn(),
+  engineSendInteractiveList: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
     claim: true as boolean,
+    paused: [] as { assigned_agent_id: string | null }[],
     updatePayload: null as Record<string, unknown> | null,
     updates: [] as { payload: Record<string, unknown>; isNull: string[] }[],
     rpcCalls: [] as { name: string; args: unknown }[],
     latestInbound: [] as { message_id: string }[],
+    recentMessages: [] as { id: string }[],
   },
 }))
 
 vi.mock('./config', () => ({ loadAiConfig: h.loadAiConfig }))
 vi.mock('./context', () => ({ buildConversationContext: h.buildConversationContext }))
 vi.mock('./knowledge', () => ({ retrieveKnowledge: h.retrieveKnowledge }))
+vi.mock('./files', async (actual) => ({
+  ...(await actual<typeof import('./files')>()),
+  loadAiFiles: h.loadAiFiles,
+}))
 vi.mock('./generate', () => ({ generateReply: h.generateReply }))
 vi.mock('@/lib/flows/meta-send', () => ({
   engineSendText: h.engineSendText,
+  engineSendMedia: h.engineSendMedia,
+  engineSendInteractiveList: h.engineSendInteractiveList,
   loadAccountMetaCredentials: h.loadAccountMetaCredentials,
 }))
 vi.mock('@/lib/whatsapp/meta-api', () => ({
@@ -47,12 +58,26 @@ vi.mock('./admin-client', () => ({
         return chain
       }
       if (table === 'messages') {
+        let columns = ''
         const chain = {
-          select: () => chain,
+          select: (c: string) => {
+            columns = c
+            return chain
+          },
           eq: () => chain,
           order: () => chain,
+          gte: () => chain,
+          lt: () => chain,
           limit: () =>
-            Promise.resolve({ data: h.state.latestInbound, error: null }),
+            Promise.resolve({
+              data:
+                columns === 'created_at'
+                  ? [{ created_at: '2026-12-21T12:00:00Z' }]
+                  : columns === 'id'
+                    ? h.state.recentMessages
+                    : h.state.latestInbound,
+              error: null,
+            }),
         }
         return chain
       }
@@ -74,6 +99,13 @@ vi.mock('./admin-client', () => ({
               record.isNull.push(column)
               return result
             },
+            // runHandoff's one-time pause: .eq().eq().select()
+            eq: () => ({
+              select: () =>
+                Promise.resolve({ data: h.state.paused, error: null }),
+              // the 24 h reset: .eq().eq().is()
+              is: () => Promise.resolve({ error: null }),
+            }),
           })
           return { eq: () => filter }
         },
@@ -107,6 +139,7 @@ function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
     autoReplyEnabled: true,
     autoReplyMaxPerConversation: 3,
     handoffAgentId: null,
+    handoffPhone: null,
     embeddingsApiKey: null,
     ...overrides,
   }
@@ -120,15 +153,19 @@ beforeEach(() => {
   }
   h.state.autoResponders = []
   h.state.claim = true
+  h.state.paused = [{ assigned_agent_id: null }]
   h.state.updatePayload = null
   h.state.updates = []
   h.state.rpcCalls = []
   h.state.latestInbound = [{ message_id: 'wamid.inbound-1' }]
+  h.state.recentMessages = [{ id: 'm0' }]
   h.loadAiConfig.mockResolvedValue(aiConfig())
   h.buildConversationContext.mockResolvedValue([{ role: 'user', content: 'hi' }])
   h.retrieveKnowledge.mockResolvedValue([])
   h.generateReply.mockResolvedValue({ text: 'Hello!', handoff: false })
   h.engineSendText.mockResolvedValue({ whatsapp_message_id: 'm1' })
+  h.engineSendMedia.mockReset().mockResolvedValue({ whatsapp_message_id: 'm2' })
+  h.loadAiFiles.mockResolvedValue([])
   h.loadAccountMetaCredentials.mockResolvedValue({
     phoneNumberId: 'pn-1',
     accessToken: 'tok',
@@ -229,14 +266,20 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
-  it('skips when the per-conversation cap is reached', async () => {
+  it('hands off without answering when the per-conversation cap is reached', async () => {
     h.state.conv = {
       assigned_agent_id: null,
       ai_autoreply_disabled: false,
       ai_reply_count: 3,
     }
+    h.loadAiConfig.mockResolvedValue(aiConfig({ handoffAgentId: 'agent-7' }))
     await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply).not.toHaveBeenCalled()
     expect(h.engineSendText).not.toHaveBeenCalled()
+    expect(h.state.updatePayload).toMatchObject({
+      ai_autoreply_disabled: true,
+      assigned_agent_id: 'agent-7',
+    })
   })
 
   it('skips when there is nothing to reply to', async () => {
@@ -346,5 +389,168 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+
+  describe('with a handoff WhatsApp', () => {
+    beforeEach(() => {
+      h.loadAiConfig.mockResolvedValue(aiConfig({ handoffPhone: '5551999990000' }))
+      h.generateReply.mockResolvedValue({ text: '', handoff: true })
+    })
+
+    it('sends the customer the link when the model hands off', async () => {
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).toHaveBeenCalledTimes(1)
+      const { text, conversationId } = h.engineSendText.mock.calls[0][0]
+      expect(conversationId).toBe('conv-1')
+      const link = new URL(text.match(/https:\S+/)[0])
+      expect(link.pathname).toBe('/5551999990000')
+      expect(link.searchParams.get('text')).toContain('“hi”')
+    })
+
+    it('sends the link when the cap is reached', async () => {
+      h.state.conv = { assigned_agent_id: null, ai_autoreply_disabled: false, ai_reply_count: 3 }
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.generateReply).not.toHaveBeenCalled()
+      expect(h.engineSendText.mock.calls[0][0].text).toContain('https://wa.me/5551999990000')
+    })
+
+    it('sends it only once when two messages race', async () => {
+      h.state.paused = []
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+
+    it('survives an emoji at the cut of a long message', async () => {
+      h.buildConversationContext.mockResolvedValue([{ role: 'user', content: '🙂'.repeat(300) }])
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).toHaveBeenCalledTimes(1)
+    })
+
+    it('un-pauses when the link cannot be sent, so the next message retries', async () => {
+      h.engineSendText.mockRejectedValueOnce(new Error('Meta down'))
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.state.updates.at(-1)?.payload).toEqual({ ai_autoreply_disabled: false })
+    })
+
+    it('does not send the customer away from a human who took over', async () => {
+      h.state.paused = [{ assigned_agent_id: 'agent-9' }]
+      await dispatchInboundToAiReply(ARGS)
+      expect(h.engineSendText).not.toHaveBeenCalled()
+    })
+  })
+})
+
+describe('dispatchInboundToAiReply — formatting and slot list', () => {
+  it('sends offered slots as a selectable list', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Escolha:', handoff: false, slots: [{ inicio: '2026-12-18T10:00:00-03:00', texto: 'x' }] })
+    h.engineSendInteractiveList.mockResolvedValue({ whatsapp_message_id: 'm2' })
+    await dispatchInboundToAiReply(ARGS)
+    const sent = h.engineSendInteractiveList.mock.calls[0][0]
+    expect(sent.sections[0].rows).toEqual([{ id: 'slot:2026-12-18T10:00:00-03:00', title: 'Sex 18/12 às 10:00' }])
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('converts markdown to WhatsApp formatting', async () => {
+    h.generateReply.mockResolvedValue({ text: '## Planos\n**Piloto**', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Planos\n*Piloto*' }))
+  })
+})
+
+describe('dispatchInboundToAiReply — media', () => {
+  it('asks for text without calling the model, even with no text history', async () => {
+    h.buildConversationContext.mockResolvedValue([])
+    h.generateReply.mockClear()
+    await dispatchInboundToAiReply({ ...ARGS, media: true })
+    expect(h.generateReply).not.toHaveBeenCalled()
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: expect.stringContaining('escrever') }))
+    expect(h.state.rpcCalls).toHaveLength(1)
+  })
+
+  it('stays quiet when a human owns the thread', async () => {
+    h.state.conv = { assigned_agent_id: 'agent-1', ai_autoreply_disabled: false, ai_reply_count: 0 }
+    h.engineSendText.mockClear()
+    await dispatchInboundToAiReply({ ...ARGS, media: true })
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — limit restarts after 24 h of silence', () => {
+  const RESET = { ai_reply_count: 0, ai_autoreply_disabled: false, ai_handoff_summary: null }
+  const conv = (over: Record<string, unknown> = {}) => ({
+    assigned_agent_id: null,
+    ai_autoreply_disabled: false,
+    ai_reply_count: 3,
+    ai_handoff_summary: null,
+    ...over,
+  })
+
+  it('answers a returning customer instead of transferring them', async () => {
+    h.state.conv = conv()
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates.map((u) => u.payload)).toEqual([RESET])
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello!' }))
+  })
+
+  it('keeps the limit while the conversation is still going', async () => {
+    h.state.conv = conv()
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates.map((u) => u.payload)).not.toContainEqual(RESET)
+    expect(h.generateReply).not.toHaveBeenCalled()
+  })
+
+  it('lifts the pause the limit itself caused', async () => {
+    h.state.conv = conv({ ai_autoreply_disabled: true, ai_handoff_summary: 'note' })
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendText).toHaveBeenCalledWith(expect.objectContaining({ text: 'Hello!' }))
+  })
+
+  it.each([
+    ['staff paused it', { ai_autoreply_disabled: true }],
+    ['the customer asked for a person', { ai_autoreply_disabled: true, ai_handoff_summary: 'note', ai_reply_count: 1 }],
+    ['a person owns the thread', { assigned_agent_id: 'agent-1' }],
+  ])('stays quiet when %s', async (_, over) => {
+    h.state.conv = conv(over)
+    h.state.recentMessages = []
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updates).toEqual([])
+    expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+})
+
+describe('dispatchInboundToAiReply — files', () => {
+  const PORTFOLIO = {
+    name: 'Portfólio',
+    description: 'Serviços em inox',
+    filename: 'Portfólio.pdf',
+    url: '/api/media/flow-media/account-a/1-p.pdf',
+    sent: false,
+  }
+  beforeEach(() => h.loadAiFiles.mockResolvedValue([PORTFOLIO]))
+
+  it('sends the text, then the file the model chose', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Segue nosso portfólio:\n\n[[FILE:1]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.generateReply.mock.lastCall![0].systemPrompt).toContain('1. Portfólio')
+    expect(h.engineSendText).toHaveBeenLastCalledWith(expect.objectContaining({ text: 'Segue nosso portfólio:' }))
+    expect(h.engineSendMedia).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kind: 'document', link: PORTFOLIO.url, filename: 'Portfólio.pdf', accountId: 'acct-1', aiGenerated: true }),
+    )
+  })
+
+  it('hands off when the file cannot be sent', async () => {
+    h.generateReply.mockResolvedValue({ text: 'Segue: [[FILE:1]]', handoff: false })
+    h.engineSendMedia.mockRejectedValue(new Error('meta'))
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.updatePayload).toMatchObject({ ai_autoreply_disabled: true })
+  })
+
+  it('sends no file when the slot claim is lost', async () => {
+    h.state.claim = false
+    h.generateReply.mockResolvedValue({ text: 'Segue: [[FILE:1]]', handoff: false })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.engineSendMedia).not.toHaveBeenCalled()
   })
 })

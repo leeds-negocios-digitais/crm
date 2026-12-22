@@ -55,3 +55,31 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  e2e:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No secrets: the suite reads the keys of the throwaway local Supabase
+    # and answers Meta and OpenAI itself (see e2e/).
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The CLI version is the one pinned in migrations.yml and e2e/env.ts.
+      - name: Start Supabase and install the browser
+        run: |
+          npx --yes supabase@2.113.0 start -x studio,imgproxy,edge-runtime,logflare,vector,postgres-meta,mailpit,supavisor > /dev/null &
+          supabase=$!
+          npx playwright install --with-deps chromium
+          wait $supabase
+
+      - name: Run the browser tests
+        run: npm run test:e2e

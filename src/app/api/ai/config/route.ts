@@ -11,6 +11,7 @@ import { embedTexts } from '@/lib/ai/embeddings'
 import { AiError, type AiProvider } from '@/lib/ai/types'
 import { normalizeOpenAiCompatibleBaseUrl } from '@/lib/ai/providers/openai-compatible'
 import { canReuseStoredAiKey } from '@/lib/ai/stored-key'
+import { parseInternationalPhone } from '@/lib/whatsapp/phone-utils'
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
@@ -35,7 +36,7 @@ export async function GET() {
       // `api_key` is selected only to derive `has_key` — it is stripped
       // out below and never returned to the client.
       .select(
-        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, api_key, embeddings_api_key',
+        'provider, model, base_url, system_prompt, is_active, auto_reply_enabled, auto_reply_max_per_conversation, handoff_agent_id, handoff_phone, api_key, embeddings_api_key',
       )
       .eq('account_id', accountId)
       .maybeSingle()
@@ -122,6 +123,13 @@ export async function POST(request: Request) {
       handoffAgentId = rawHandoff
     }
 
+    // WhatsApp the customer is sent to on handoff. Same rules: empty
+    // clears it, absent leaves it unchanged.
+    const rawHandoffPhone =
+      typeof body.handoff_phone === 'string' ? body.handoff_phone.trim() : ''
+    const handoffPhone = parseInternationalPhone(rawHandoffPhone)
+    if (rawHandoffPhone && !handoffPhone) return bad(t('ai.handoffPhoneInvalid'))
+
     const rawKey = typeof body.api_key === 'string' ? body.api_key.trim() : ''
 
     // Embeddings key (optional, for semantic KB search): a non-empty
@@ -191,6 +199,7 @@ export async function POST(request: Request) {
           autoReplyEnabled,
           autoReplyMaxPerConversation: maxPer,
           handoffAgentId: null,
+          handoffPhone: null,
           embeddingsApiKey: null,
         })
       } catch (err) {
@@ -235,6 +244,7 @@ export async function POST(request: Request) {
     // Only touch the handoff target when the form actually sent the field,
     // so a partial save (e.g. flipping a toggle) doesn't wipe it.
     if (handoffProvided) shared.handoff_agent_id = handoffAgentId
+    if ('handoff_phone' in body) shared.handoff_phone = handoffPhone
     if (rawEmbeddingsKey) {
       shared.embeddings_api_key = encrypt(rawEmbeddingsKey)
     } else if (clearEmbeddingsKey) {

@@ -561,6 +561,35 @@ describe('inbound webhook: template quick-reply buttons (#478)', () => {
   })
 })
 
+describe('inbound webhook: tap on the bot time list', () => {
+  it('goes back to the AI', async () => {
+    await runWebhook({
+      id: 'wamid.SLOT1',
+      from: '15551230000',
+      timestamp: '1700000000',
+      type: 'interactive',
+      interactive: {
+        type: 'list_reply',
+        list_reply: { id: 'slot:2026-12-18T10:00:00-03:00', title: 'Sex 18/12 às 10:00' },
+      },
+    })
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('inbound webhook: media for the bot', () => {
+  it('dispatches an audio with no text', async () => {
+    await runWebhook({
+      id: 'wamid.AUD1',
+      from: '15551230000',
+      timestamp: '1700000000',
+      type: 'audio',
+      audio: { id: 'media-1', mime_type: 'audio/ogg' },
+    })
+    expect(h.dispatchInboundToAiReply).toHaveBeenCalledWith(expect.objectContaining({ media: true }))
+  })
+})
+
 describe('inbound webhook: unsupported messages keep Meta’s reason', () => {
   // Meta sends `type: 'unsupported'` with no content and an `errors[0]`
   // saying why — the only account of what the customer sent, since there

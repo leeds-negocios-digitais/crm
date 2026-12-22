@@ -70,6 +70,7 @@ export function buildSystemPrompt(args: {
   if (mode === 'auto_reply') {
     parts.push(
       `You are replying automatically with no human in the loop. If you cannot confidently and safely help — the customer explicitly asks for a human, is upset or complaining, or the request needs information you do not have — reply with exactly ${HANDOFF_SENTINEL} and nothing else. A human agent will then take over. Prefer handing off over guessing.`,
+      'Formatting: write for a phone screen. Separate each idea with a blank line, keep paragraphs to 1-2 short sentences, put lists one item per line starting with "•", and use *single asterisks* for the few words worth bolding. No headings or tables.',
     )
   }
 

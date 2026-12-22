@@ -25,6 +25,7 @@
     "contacts": "연락처",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
+    "tracking": "추적",
     "automations": "자동화",
     "flows": "플로우",
     "aiAgents": "AI 에이전트",
@@ -910,6 +911,40 @@
       "lostThisMonthTooltip": "이번 달 1일 이후 실패로 표시된 딜입니다.",
       "howCalculated": "{label} 계산 방법"
     }
+  },
+  "Tracking": {
+    "title": "추적",
+    "description": "WhatsApp 대화가 어떤 광고와 링크에서 왔는지 보여줍니다.",
+    "period": "기간",
+    "days": "최근 {count}일",
+    "loadFailed": "추적 정보를 불러올 수 없습니다.",
+    "campaigns": "캠페인",
+    "empty": "이 기간에 기록된 클릭이나 광고가 없습니다.",
+    "source": "출처",
+    "campaign": "캠페인",
+    "clicks": "클릭",
+    "conversations": "대화",
+    "demos": "예약",
+    "clicksNote": "WhatsApp을 바로 여는 Meta 광고는 클릭이 아닌 대화만 CRM에 전달합니다.",
+    "leads": "최근 연락처",
+    "contact": "연락처",
+    "date": "날짜",
+    "links": "추적 링크",
+    "name": "링크 이름",
+    "namePlaceholder": "Google Ads - 부동산",
+    "phone": "수신 WhatsApp 번호(+와 국가 코드 포함)",
+    "message": "미리 입력된 메시지",
+    "messageDefault": "안녕하세요! 더 알고 싶습니다.",
+    "messageNote": "메시지 끝에 짧은 코드가 추가됩니다. 코드를 지우면 대화가 광고와 연결되지 않습니다.",
+    "create": "링크 만들기",
+    "created": "링크를 만들었습니다",
+    "createFailed": "링크를 만들 수 없습니다. 번호를 확인하세요.",
+    "copy": "복사",
+    "copied": "복사했습니다",
+    "copyFailed": "복사할 수 없습니다",
+    "direct": "직접 링크",
+    "siteTitle": "사이트에서 사용",
+    "siteHelp": "페이지의 WhatsApp 버튼에 추적 링크를 넣고 이 코드를 body 닫는 태그 앞에 넣으세요. 광고 캠페인을 링크로 전달합니다."
   },
   "Broadcasts": {
     "page": {
@@ -2019,7 +2054,8 @@
       "deals": "딜 & 통화",
       "inbox": "인박스",
       "members": "팀원",
-      "api": "API 키"
+      "api": "API 키",
+      "calendar": "Google 캘린더"
     },
     "groups": {
       "account": "계정",
@@ -2236,10 +2272,12 @@
       "autoReply": "수신 메시지 자동 응답",
       "autoReplyDesc": "봇이 새 수신 메시지에 자동으로 응답합니다(플로우가 처리하지 않고 담당 상담원이 없는 경우에만). 도움을 줄 수 없으면 사람에게 인계합니다.",
       "maxAutoReplies": "대화당 최대 자동 응답 횟수",
-      "maxAutoRepliesDesc": "한 대화에서 이 횟수만큼 봇이 응답하면 더 이상 응답하지 않습니다.",
+      "maxAutoRepliesDesc": "한 대화에서 이 횟수만큼 봇이 응답하면 더 이상 응답하지 않습니다. 대화에 24시간 동안 메시지가 없으면 제한이 초기화됩니다.",
       "handoffTo": "인계 대상",
       "handoffToDesc": "봇이 도움을 줄 수 없거나 응답 한도에 도달하면 일시 중지하고 무슨 일이 있었는지 짧은 메모와 함께 이 대상에게 대화를 넘깁니다.",
       "handoffQueue": "미배정 대기열 (모든 상담원이 처리 가능)",
+      "handoffPhone": "고객을 다른 WhatsApp으로 안내",
+      "handoffPhoneDesc": "선택 사항입니다. 인계할 때 봇이 고객에게 이 번호에서 대화를 이어갈 수 있는 링크를 보냅니다. +와 국가 코드를 포함한 국제 형식을 사용하세요. 고객에게 번호가 표시됩니다. 그때까지의 기록은 CRM에 남습니다.",
       "remove": "제거",
       "save": "저장",
       "missingModel": "모델 이름을 입력하세요.",
@@ -2252,6 +2290,27 @@
       "baseUrl": "기본 URL",
       "baseUrlHint": "OpenAI 호환 API의 기본 URL입니다. 예: https://api.groq.com/openai/v1. /chat/completions 경로는 직접 입력하지 않는 경우 자동으로 추가됩니다.",
       "missingBaseUrl": "OpenAI 호환 API의 기본 URL을 입력하세요."
+    },
+    "aiFiles": {
+      "title": "봇이 보낼 수 있는 파일",
+      "description": "고객이 요청하거나 질문에 답이 될 때 봇이 이 파일을 보냅니다. 이 목록에 있는 파일만 보냅니다.",
+      "empty": "아직 파일이 없습니다.",
+      "add": "파일 추가",
+      "file": "파일",
+      "fileHint": "PDF, Word, Excel, PowerPoint 또는 텍스트, 최대 16MB. PDF를 권장합니다. 봇과 대화하는 모든 고객이 파일을 받을 수 있습니다.",
+      "name": "이름",
+      "namePlaceholder": "예: 서비스 포트폴리오",
+      "when": "파일 설명과 보낼 시점",
+      "whenPlaceholder": "예: 서비스 사진과 설명. 무엇을 하는지 물을 때 보내기.",
+      "save": "파일 저장",
+      "cancel": "취소",
+      "remove": "{name} 삭제",
+      "removeConfirm": "봇이 이 파일을 더 이상 보내지 않습니다. 삭제할까요?",
+      "saved": "파일이 추가되었습니다.",
+      "loadFailed": "파일을 불러오지 못했습니다.",
+      "saveFailed": "파일을 저장하지 못했습니다.",
+      "removeFailed": "파일을 삭제하지 못했습니다.",
+      "tooLarge": "파일이 16MB를 초과합니다."
     },
     "aiKnowledge": {
       "loadFailed": "지식베이스를 불러오지 못했습니다",
@@ -2303,6 +2362,38 @@
       "textPlaceholder": "삽입할 메시지 텍스트",
       "cancel": "취소",
       "save": "저장"
+    },
+    "calendar": {
+      "title": "Google 캘린더",
+      "description": "봇이 이 캘린더에서 빈 시간을 확인하고 예약, 변경, 취소합니다.",
+      "notConnected": "연결된 Google 계정이 없습니다.",
+      "connect": "Google 연결",
+      "reconnect": "다시 연결",
+      "disconnect": "연결 해제",
+      "disconnected": "Google 연결이 해제되었습니다.",
+      "save": "저장",
+      "saved": "설정이 저장되었습니다.",
+      "saveFailed": "저장하지 못했습니다. 입력값을 확인하세요.",
+      "loadFailed": "불러오지 못했습니다. 관리자만 접근할 수 있습니다.",
+      "broken": "Google이 접근을 거부했습니다. 계정을 다시 연결하세요.",
+      "appointment_name": "예약 이름",
+      "appointment_name_hint": "초대장과 봇 메시지에 표시됩니다. 예: 방문, 견적, 데모.",
+      "calendarId": "캘린더 ID",
+      "timezone": "시간대",
+      "duration_min": "소요 시간(분)",
+      "buffer_min": "예약 간 간격(분)",
+      "min_notice_min": "최소 사전 예약(분)",
+      "max_days": "예약 가능 기간(일)",
+      "weekdays": "근무 요일",
+      "hours": "근무 시간",
+      "opens": "시작",
+      "closes": "종료",
+      "result": {
+        "connected": "Google 계정이 연결되었습니다.",
+        "failed": "연결에 실패했습니다. 다시 시도하세요.",
+        "scopes": "Google 화면에서 모든 캘린더 권한을 선택하세요.",
+        "unconfigured": "서버에 Google 연동이 아직 설정되지 않았습니다."
+      }
     }
   },
   "SignupPage": {
@@ -2502,6 +2593,9 @@
     "daysAgo": "{count}일 전"
   },
   "Handoff": {
+    "redirect": "저희 팀 담당자가 이어서 도와드리겠습니다 🙂\n\n링크를 누르면 WhatsApp에서 바로 대화할 수 있습니다:\n{link}",
+    "redirectOpening": "안녕하세요! 가상 어시스턴트와 대화하던 중이었고, 이어서 상담받고 싶습니다.",
+    "redirectLast": " 제 마지막 메시지: “{message}”",
     "summary": "🤖 AI 에이전트가 {count, plural, =0 {답변하지 않고} other {#회 답변 후}} 대화를 상담원에게 전달했습니다.",
     "lastMessage": " 고객의 마지막 메시지: “{message}”"
   },
@@ -2899,6 +2993,7 @@
       "baseUrlRequired": "openai_compatible에는 base_url이 필수입니다",
       "baseUrlInvalid": "base_url은 올바른 http(s) URL이어야 합니다",
       "modelRequired": "모델은 필수입니다",
+      "handoffPhoneInvalid": "안내할 WhatsApp 번호는 +55 51 99999-0000 같은 국제 형식이어야 합니다",
       "handoffNotMember": "인계 담당자(handoff_agent_id)는 이 계정의 팀원이어야 합니다",
       "storedKeyReenter": "저장된 API 키를 복호화할 수 없습니다 — 키를 다시 입력하세요.",
       "apiKeyRequired": "API 키는 필수입니다",
