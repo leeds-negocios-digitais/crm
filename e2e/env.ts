@@ -39,6 +39,7 @@ function buildEnv(): Record<string, string> {
     NEXT_PUBLIC_APP_LOCALE: 'pt',
     GOOGLE_CLIENT_ID: '',
     GOOGLE_CLIENT_SECRET: '',
+    SENTRY_DSN: '',
   };
 }
 

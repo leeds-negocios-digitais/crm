@@ -226,7 +226,8 @@ export async function POST(request: Request) {
         sentCount++
       } else {
         console.error(
-          `Failed to send broadcast to ${recipient.phone}:`,
+          'Failed to send broadcast:',
+          recipient.phone,
           lastError
         )
         results.push({
